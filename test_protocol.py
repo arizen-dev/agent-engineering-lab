@@ -35,7 +35,7 @@ def fact(key):
 
 
 class ProtocolTest(unittest.TestCase):
-    def run_trace(self, rows, facts, code, budget=2, protocol="mcp"):
+    def run_trace(self, rows, facts, code, budget=2, protocol="mcp", html=False):
         with tempfile.TemporaryDirectory() as work:
             args = [
                 "audit",
@@ -53,6 +53,9 @@ class ProtocolTest(unittest.TestCase):
             if facts is not None:
                 args.extend(["--evidence", str(Path(work) / "records")])
                 save(args[-1], facts)
+            page = Path(work) / "report.html"
+            if html:
+                args.extend(["--html", str(page)])
             proc = subprocess.run(
                 [sys.executable, "-ESB", "-m", "agent_lab.cli", *args],
                 cwd=Path(__file__).parent / "src",
@@ -63,6 +66,12 @@ class ProtocolTest(unittest.TestCase):
             self.assertEqual(proc.returncode, code, proc.stdout + proc.stderr)
             self.assertEqual(proc.stderr, "")
             self.assertNotIn("never-print-this", proc.stdout)
+            if html:
+                self.page = page.read_text()
+                self.assertIn(("PASS", "HOLD", "INCONCLUSIVE")[code], self.page)
+                self.assertEqual(page.stat().st_mode & 0o077, 0)
+                for marker in ("never-print-this", "<script", "onerror=", "PRIVATE"):
+                    self.assertNotIn(marker, self.page)
             return proc.stdout
 
     def test_out_of_order_typed_ids(self):
@@ -109,3 +118,92 @@ class ProtocolTest(unittest.TestCase):
         self.run_trace(
             [entry, dict(output, call_id="other")], [fact("c")], 2, protocol="openai"
         )
+
+    def test_function_spans(self):
+        span = {
+            "object": "trace.span",
+            "trace_id": "trace_x",
+            "id": "span_1",
+            "started_at": fact("x")["at"],
+            "ended_at": "2026-03-10T09:00:01Z",
+            "span_data": {
+                "type": "function",
+                "name": "file_size",
+                "input": "never-print-this",
+                "output": "<script>PRIVATE</script>",
+            },
+            "error": None,
+        }
+        records = [fact("span_1")]
+        self.run_trace([span], records, 0, protocol="agents", html=True)
+        self.run_trace([span], None, 2, protocol="agents", html=True)
+        self.run_trace([dict(span, ended_at=None)], records, 2, protocol="agents")
+        self.run_trace(
+            [dict(span, error={"message": "PRIVATE"})],
+            records,
+            0,
+            protocol="agents",
+            html=True,
+        )
+        self.assertIn("Operation 1 · error", self.page)
+        for bad in (
+            span,
+            dict(span, id="s2", trace_id="other"),
+            dict(span, id="s2", started_at="2025-01-01T00:00:00Z"),
+            dict(span, id="s2", span_data={"type": "generation"}),
+        ):
+            self.run_trace([span, bad], records, 2, protocol="agents")
+        self.run_trace([span], records, 1, budget=0, protocol="agents", html=True)
+        self.assertIn("tool budget exceeded", self.page)
+
+    def test_graph_correlates_interleaved_tools(self):
+        start = {
+            "event": "on_tool_start",
+            "run_id": "a",
+            "name": "file_size",
+            "data": {"input": "never-print-this"},
+        }
+        end = dict(
+            start,
+            event="on_tool_end",
+            data={"output": {"content": "<img onerror=PRIVATE>"}},
+        )
+        rows = [start, dict(start, run_id="b"), dict(end, run_id="b"), end]
+        facts = [fact("b"), fact("a")]
+        self.run_trace(rows, facts, 0, protocol="langgraph", html=True)
+        self.run_trace(rows[:-1], facts, 2, protocol="langgraph", html=True)
+        self.assertIn("unmatched request", self.page)
+        for bad in (
+            dict(end, name="other"),
+            dict(end, run_id="c"),
+            start,
+            dict(end, data={}),
+            dict(end, event="on_chain_end"),
+        ):
+            self.run_trace([start, bad], [fact("a")], 2, protocol="langgraph")
+        self.run_trace(
+            rows,
+            [dict(r, grant_revoked_at=r["at"]) for r in facts],
+            1,
+            protocol="langgraph",
+            html=True,
+        )
+        self.assertEqual(self.page.count("call at or after grant revocation"), 2)
+        self.assertIn('href="#s0"', self.page)
+
+    def test_replay_preserves_only_local_operation_aliases(self):
+        records = [
+            dict(fact(str(i)), idempotency_key="PRIVATE", receipt_id="never-print-this")
+            for i in range(2)
+        ]
+        self.run_trace(
+            [request("0"), reply("0"), request("1"), reply("1")],
+            records,
+            1,
+            budget=1,
+            html=True,
+        )
+        self.assertEqual(self.page.count("Operation 1 · ok"), 2)
+        self.assertIn("Content-Security-Policy", self.page)
+        self.assertIn('href="#s1"', self.page)
+        self.assertIn('type="checkbox"', self.page)

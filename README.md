@@ -4,7 +4,7 @@ A practical guide to choosing how much work to delegate and checking what an age
 
 [Run a five-minute local investigation](LEARN.md). Follow a lost reply into SQLite, compare two trace formats and decide when a replacement worker can close the task.
 
-Already have a log? [Join MCP calls or OpenAI function items to application evidence](ARCHITECTURE.md). Before you count retries, decide whether you observed a proposal, a dispatched request or a committed effect. [Compare the audit with a plain count](TRADEOFFS.md).
+Already have a log? [Join Agents SDK spans, LangGraph tool events, MCP calls or OpenAI function items to application evidence](ARCHITECTURE.md). Before you count retries, decide whether you observed a proposal, a dispatched request or a committed effect. [Compare the audit with a plain count](TRADEOFFS.md).
 
 | Start with | When it earns its cost | What to check |
 |---|---|---|
@@ -20,8 +20,10 @@ Install from the checkout in a Python 3.12 virtual environment. The audit reads 
 
 ```sh
 pip install -e .
-agent-lab audit examples/return.jsonl --budget 2
+agent-lab audit examples/return.jsonl --budget 2 --html retry.html
 ```
+
+Open the new `retry.html` offline. Jump to the first hold, then clear the findings filter if needed to compare the two attempts. Operation numbers are local aliases.
 
 The [two attempts](examples/return.jsonl) used exactly two calls and produced one distinct receipt ID. The grant ended at the instant of the second call. Expect `HOLD` and exit 1. The receipt cannot renew permission. To check for two writes under one receipt, [compare the calls with the receiver’s own history](ARCHITECTURE.md#count-committed-effects).
 

@@ -13,19 +13,27 @@ To compare both encodings of the same observations, [capture three file reads](L
 ```sh
 agent-lab audit calls.jsonl --format mcp --budget 12
 agent-lab audit calls.jsonl --format mcp --evidence evidence.jsonl --budget 12
+agent-lab audit spans.jsonl --format agents --evidence spans-app.jsonl --budget 12 --html spans.html
+agent-lab audit tools.jsonl --format langgraph --evidence graph-app.jsonl --budget 12 --html graph.html
 agent-lab audit items.jsonl --format openai --evidence evidence.jsonl --budget 12
 ```
 
 | Export | Request | Reply | Attempt budget |
 | --- | --- | --- | --- |
+| OpenAI Agents SDK (`agents`) | Exported `trace.span` object with `span_data.type=function`, `span_data.name`, `id`, `trace_id` and `started_at` | `ended_at` closes the span. A non-null `error` records failure | Charge each function entry once. Join application `call_id` to span `id` |
+| LangGraph (`langgraph`) | Filter `astream_events(version="v2")` to `on_tool_start` with `name`, `run_id` and `data.input` | `on_tool_end` with matching name and run ID and `data.output` | Charge each start. Join application `call_id` to the tool run ID |
 | MCP JSON-RPC 2.0 | `tools/call`, `id`, `params.name`, optional arguments object | Matching `id` with tool result content or RPC error | Charge each request once, even without a reply |
 | OpenAI Responses items | Completed `function_call` with name, string arguments and `call_id` | `function_call_output` with the same `call_id` and string or list output | A model proposal alone leaves dispatch unresolved. Count an output or matching application record. |
 
-Keep only completed, unnamespaced function items. An omitted item status is allowed. A reported output counts as a submitted result. A reported error can coexist with a committed action. Neither authenticates the receiver. Preserve the type of the correlation ID. MCP integer `1` and string `"1"` identify different requests. Do not mix sessions, reuse an ID or include unmatched replies.
+For Agents SDK export just function spans from one trace in start order, using offset-aware ISO timestamps. For LangGraph keep tool events in emission order, including unmatched starts. Preserve unique string IDs. Neither format proves a remote dispatch or a successful effect. Use these budgets for tool entries. Missing application facts can leave the result inconclusive even after a tool returns.
+
+Add `--html NEW_FILE` to any audit to replay the same decision offline. Filter to findings, jump to the first decisive step and expand earlier steps to follow retries. Tool outcomes describe recorded results. A PASS concerns the audit checks only. The report keeps step numbers, local operation aliases, outcomes and fixed findings. It omits names, identifiers and payloads. Treat it as sensitive. Invalid input or an occupied destination gives exit 2 without a new report.
+
+For Responses keep only completed, unnamespaced function items. An omitted item status is allowed. A reported output counts as a submitted result. A reported error can coexist with a committed action. Neither authenticates the receiver. Preserve the type of the correlation ID. MCP integer `1` and string `"1"` identify different requests. Do not mix sessions, reuse an ID or include unmatched replies.
 
 ## Add application evidence
 
-Each row names `call_id` (the MCP request ID or Responses call ID), `tool`, `at`, `grant_revoked_at`, `revision`, `required_revision`, `idempotency_key` and `receipt_id`. Use the [native field meanings](README.md#use-your-own-trace). For a lost reply include `"status":"timeout"` only when the caller observed a timeout. Use the independent receiver receipt if matched, or null if unknown.
+Each row names `call_id` (the correlation ID for the selected format above), `tool`, `at`, `grant_revoked_at`, `revision`, `required_revision`, `idempotency_key` and `receipt_id`. Use the [native field meanings](README.md#use-your-own-trace). For a lost reply include `"status":"timeout"` only when the caller observed a timeout. Use the independent receiver receipt if matched, or null if unknown.
 
 [The adapter](src/agent_lab/wire.py) joins replies by ID, checks the tool, then emits steps in request order. The application supplies the operation key and effect evidence. Arguments and output text cannot fill those fields. [The shared audit](src/agent_lab/cli.py) checks budgets, permission times, revisions and both directions of the operation to receipt mapping. It prints counts and step numbers without echoing payloads.
 

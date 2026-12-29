@@ -2,15 +2,13 @@
 
 import argparse
 import json
-import re
 import sys
 from collections import Counter
-from datetime import UTC, datetime
 from pathlib import Path
 
 from .closure import closed_rows
+from .wire import instant, project
 from .wire import label as token
-from .wire import project
 
 LIMIT = 8 * 1024 * 1024
 
@@ -24,20 +22,6 @@ def unique_object(pairs):
 
 def reject_constant(_):
     raise ValueError("nonfinite JSON value")
-
-
-def instant(value):
-    """Compare offset-aware timestamps without silently rounding subsecond boundaries."""
-    if not isinstance(value, str) or not re.fullmatch(
-        r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)",
-        value,
-        re.ASCII,
-    ):
-        raise ValueError("expected an ISO timestamp with seconds and UTC offset")
-    try:
-        return datetime.fromisoformat(value).astimezone(UTC)
-    except (ValueError, OverflowError):
-        raise ValueError("invalid timestamp") from None
 
 
 def revision(value):
@@ -131,12 +115,17 @@ def reconcile(lines, operations, receipts, owners, holds, unknown, closed=None):
     return effects
 
 
-def audit(lines, budget, protocol="native", evidence=(), history=None, closed=None):
+def audit(
+    lines, budget, protocol="native", evidence=(), history=None, closed=None, html=None
+):
     operations = {}
     receipts = {}
     owners = {}
-    holds = {}
-    unknown = {}
+    from .replay import Findings, Replay
+
+    replay = Replay() if html else None
+    holds = Findings(replay, "HOLD")
+    unknown = Findings(replay, "INCONCLUSIVE")
     previous = attempts = 0
     rows = objects(lines)
     if protocol != "native":
@@ -149,6 +138,8 @@ def audit(lines, budget, protocol="native", evidence=(), history=None, closed=No
             )
         previous = step
         attempts += 1
+        if replay:
+            replay.observe(step, row)
         if attempts > budget:
             holds.setdefault("tool budget exceeded", step)
 
@@ -204,6 +195,8 @@ def audit(lines, budget, protocol="native", evidence=(), history=None, closed=No
             history, operations, receipts.copy(), owners.copy(), holds, unknown, closed
         )
     status = 1 if holds else 2 if unknown else 0
+    if replay:
+        replay.write(html, status, budget, protocol, history is not None)
     print(
         f"Calls {attempts}/{budget} | receipted operations {len(receipts)} | distinct receipts {len(owners)}"
     )
@@ -234,12 +227,15 @@ def main():
     check = sub.add_parser(
         "audit", help="check a JSONL trace against a shared attempt budget"
     )
+    check.add_argument("--html", type=Path, help="new offline failure replay file")
     check.add_argument("trace", type=Path, help="JSONL records, or - for stdin")
     check.add_argument(
         "--budget", type=int, required=True, help="maximum calls, including retries"
     )
     check.add_argument(
-        "--format", choices=("native", "mcp", "openai"), default="native"
+        "--format",
+        choices=("native", "mcp", "openai", "agents", "langgraph"),
+        default="native",
     )
     check.add_argument(
         "--evidence",
@@ -295,7 +291,10 @@ def main():
             evidence,
             history,
             closed_rows(args.receiver),
+            args.html,
         )
+    except FileExistsError:
+        print("INCONCLUSIVE | choose a new HTML file")
     except (OSError, UnicodeError):
         print("INCONCLUSIVE | check trace access and UTF-8 encoding")
     except ValueError as exc:
