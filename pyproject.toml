@@ -22,4 +22,4 @@ Issues = "https://github.com/arizen-dev/agent-engineering-lab/issues"
 
 [tool.uv.build-backend]
 module-name = "agent_lab"
-source-include = ["*.md", "*.py", "alerts.json", "examples/return.jsonl", "figures/**", "benchmarks/*.py"]
+source-include = ["smoke.sh", "*.md", "*.py", "alerts.json", "examples/return.jsonl", "figures/**", "benchmarks/*.py"]

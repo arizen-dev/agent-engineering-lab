@@ -1,5 +1,7 @@
 # Agent Engineering Lab
 
+[Follow a shipment record through a conflicting receipt and recovery](TRACE.md).
+
 A practical guide to choosing how much work to delegate and checking what an agent actually did.
 
 [Run a five-minute local investigation](LEARN.md). Follow a lost reply into SQLite, compare two trace formats and decide when a replacement worker can close the task.
@@ -146,7 +148,7 @@ These are synthetic cases. The Python callbacks and approvals are trusted fixtur
 The examples print decisions. A command can finish successfully even when the decision is to abstain. Check the printed status and the receiver records. To verify the examples together, run the tests from this directory and look for `OK`.
 
 ```sh
-python3 -ESB -m unittest -q
+PYTHONPATH=src python3 -B -m unittest -q
 ```
 
 When updating, extract into a new directory so older files cannot shadow the examples. Keep local exercises separate and compare them before carrying changes forward. Record the commit or archive checksum with a report.

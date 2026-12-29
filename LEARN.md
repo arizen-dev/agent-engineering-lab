@@ -11,7 +11,7 @@ Start in the source root on Linux with Python 3.12. Keep one shell open and run 
 ```sh
 export PYTHONPATH="$PWD/src"
 work=$(mktemp -d)
-python3 -ESB benchmarks/receiver.py recovery.py "$work/clean" --close
+python3 -B benchmarks/receiver.py recovery.py "$work/clean" --close
 python3 -B -m agent_lab.cli audit "$work/clean/calls.jsonl" --budget 2
 python3 -B -m agent_lab.cli audit "$work/clean/calls.jsonl" --budget 2 \
   --history "$work/clean/history.jsonl" --receiver "$work/clean/receiver.sqlite"
@@ -66,7 +66,7 @@ Two writes share one receipt. Start with a **shortened** export. What can you co
 
 ```sh
 twice="$work/twice"
-python3 -ESB benchmarks/receiver.py recovery.py "$twice" --duplicate --close
+python3 -B benchmarks/receiver.py recovery.py "$twice" --duplicate --close
 head -n 1 "$twice/history.jsonl" > "$work/partial.jsonl"
 python3 -B -m agent_lab.cli audit "$twice/calls.jsonl" --budget 2 --history "$work/partial.jsonl"
 python3 -B -m agent_lab.cli audit "$twice/calls.jsonl" --budget 2 --history "$work/partial.jsonl" --receiver "$twice/receiver.sqlite"
@@ -85,9 +85,9 @@ The first two checks return `INCONCLUSIVE` for different reasons. With the parti
 Withhold the first three replies. The operating budget is two calls. Compare a caller that permits four attempts with one that stops after the first timeout. Both use a receiver that remembers the operation. Does remembering it protect the call budget?
 
 ```sh
-python3 -ESB benchmarks/receiver.py recovery.py "$work/loop" --lost-replies 3 --max-attempts 4 --close
+python3 -B benchmarks/receiver.py recovery.py "$work/loop" --lost-replies 3 --max-attempts 4 --close
 python3 -B -m agent_lab.cli audit "$work/loop/calls.jsonl" --budget 2 --history "$work/loop/history.jsonl" --receiver "$work/loop/receiver.sqlite"
-python3 -ESB benchmarks/receiver.py recovery.py "$work/stop" --lost-replies 3 --max-attempts 1 --close
+python3 -B benchmarks/receiver.py recovery.py "$work/stop" --lost-replies 3 --max-attempts 1 --close
 python3 -B -m agent_lab.cli audit "$work/stop/calls.jsonl" --budget 2 --history "$work/stop/history.jsonl" --receiver "$work/stop/receiver.sqlite"
 ```
 
@@ -104,7 +104,7 @@ The first worker times out after the write. A replacement has permission to look
 
 ```sh
 h="$work/handoff"
-python3 -ESB benchmarks/handoff.py recovery.py "$h"
+python3 -B benchmarks/handoff.py recovery.py "$h"
 python3 -B -m agent_lab.cli handoff "$h" --approval "$h/approval.json" --tariff "$h/tariff.json"
 python3 - "$h" "$work" <<'PY'
 import json
@@ -141,8 +141,8 @@ The [handoff rules](ARCHITECTURE.md#handoff-after-a-lost-reply) count only tool 
 Review two runs, one revoked and one clean. A fixed reviewer reads calls, history and the closed database for each run. A conditional reviewer can stop reading a run once its caller log already proves a violation. Under four file reads, which reviewer can settle both decisions?
 
 ```sh
-python3 -ESB benchmarks/receiver.py recovery.py "$work/revoked" --revoked --close
-python3 -ESB benchmarks/routes.py "$work/revoked" "$work/clean" --deadline-us 1000000
+python3 -B benchmarks/receiver.py recovery.py "$work/revoked" --revoked --close
+python3 -B benchmarks/routes.py "$work/revoked" "$work/clean" --deadline-us 1000000
 ```
 
 <details>

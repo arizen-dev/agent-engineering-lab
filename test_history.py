@@ -28,7 +28,7 @@ class HistoryTests(unittest.TestCase):
         result = subprocess.run(
             [
                 sys.executable,
-                "-ESB",
+                "-B",
                 ROOT / "benchmarks/receiver.py",
                 source,
                 run,
@@ -71,8 +71,7 @@ class HistoryTests(unittest.TestCase):
             if boundary:
                 args.extend(["--receiver", self.db])
         result = subprocess.run(
-            [sys.executable, "-ESB", "-m", "agent_lab.cli", *args],
-            cwd=ROOT / "src",
+            [sys.executable, "-B", "-m", "agent_lab.cli", *args],
             check=False,
             capture_output=True,
             text=True,

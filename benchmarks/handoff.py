@@ -81,12 +81,29 @@ def capture(source, directory):
     export(directory, path, key, revision, size)
 
 
+def inject(directory):
+    """Corrupt only the replacement's exported receipt. Retain the original for recovery."""
+    original = (directory / "calls.jsonl").read_text().splitlines()
+    lookup_row = json.loads(original[1])
+    for name, receipt in (("conflict", "another-shipment"), ("missing", None)):
+        with (directory / f"{name}.jsonl").open("x") as stream:
+            print(original[0], file=stream)
+            print(json.dumps({**lookup_row, "receipt_id": receipt}), file=stream)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
     parser.add_argument("directory", type=Path)
+    parser.add_argument(
+        "--inject",
+        action="store_true",
+        help="also save conflicting and missing lookup exports",
+    )
     args = parser.parse_args()
     try:
         capture(args.source, args.directory)
+        if args.inject:
+            inject(args.directory)
     except (OSError, ValueError, sqlite3.Error) as error:
         parser.error(str(error))

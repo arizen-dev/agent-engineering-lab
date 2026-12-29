@@ -59,8 +59,7 @@ class ProtocolTest(unittest.TestCase):
             if html:
                 args.extend(["--html", str(page)])
             proc = subprocess.run(
-                [sys.executable, "-ESB", "-m", "agent_lab.cli", *args],
-                cwd=Path(__file__).parent / "src",
+                [sys.executable, "-B", "-m", "agent_lab.cli", *args],
                 capture_output=True,
                 check=False,
                 text=True,

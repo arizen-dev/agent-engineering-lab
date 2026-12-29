@@ -3,7 +3,7 @@
 Run from the [lab root](README.md) with CPython 3.12 on Linux. All exercises use the standard library and fictional inputs. For read-only work, start with [the matched alerts](test_incident.py). Keep five errors fixed and change 100 requests to 101. Predict which read the conditional plan can now skip, then check the decision on both routes. For actions, use the purchase example below. Run the tests without credentials or network access.
 
 ```sh
-python3 -ESB -m unittest -v
+PYTHONPATH=src python3 -B -m unittest -v
 ```
 
 1. **Write the prediction first.** Name the action, the person who can approve it, the strongest simple alternative and the observation that should change the outcome. Keep a fresh example for someone who has not seen the implementation.
@@ -12,6 +12,10 @@ python3 -ESB -m unittest -v
 4. **Report the limit.** Separate a scripted choice from a model response, a local write from an external action and a correct stop from a completed purchase. Include the command, observed results and what would reverse your recommendation. Use fictional records only.
 
 For a reproducible issue, include the revision, operating system, Python version, fictional input, command and expected and actual decisions. Keep sensitive reports out of public issues and follow [the security guidance](SECURITY.md). Contributions use the [MIT license](LICENSE).
+
+## Check installed artifacts
+
+From the checkout run `bash smoke.sh` with Python 3.12, Bash, tar, diff and uv 0.13.5 available locally. The script runs offline. It builds a source distribution and wheel, compares archived files and installs each artifact in its own temporary environment. It clears Python path overrides and moves the extracted package source out of reach. Each install must load the CLI from that environment's site-packages and reproduce the [trace](TRACE.md). The full suite runs once against the wheel, using tests from the archive.
 
 ## Refresh the diagrams
 

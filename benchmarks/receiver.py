@@ -5,13 +5,11 @@ import hashlib
 import json
 import os
 import sqlite3
-import sys
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from agent_lab.closure import PROJECTION, seal
 
 

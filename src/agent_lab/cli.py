@@ -259,13 +259,16 @@ def main():
         "handoff", help="check a replacement worker's receipt lookup"
     )
     handoff.add_argument("directory", type=Path)
+    handoff.add_argument(
+        "--calls", type=Path, help="alternate call export for the same closed run"
+    )
     handoff.add_argument("--approval", type=Path, required=True)
     handoff.add_argument("--tariff", type=Path, required=True)
     args = parser.parse_args()
     if args.command == "handoff":
         from .handoff import check_handoff
 
-        return check_handoff(args.directory, args.approval, args.tariff)
+        return check_handoff(args.directory, args.approval, args.tariff, args.calls)
     if args.receiver and not args.history:
         parser.error("--receiver requires --history")
     if args.evidence and args.format == "native":

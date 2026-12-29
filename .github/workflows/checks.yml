@@ -17,12 +17,9 @@ jobs:
           python3.12 -ESB lab.py --case "two lost replies"
           python3.12 -ESB availability.py
           python3.12 -ESB audit.py
-          python3.12 -ESB -m unittest -v
-      - name: Install the CLI and check the recorded decisions
+      - name: Check both distributions and the installed test suite
         run: |
-          python3.12 -m venv "$RUNNER_TEMP/tool"
-          "$RUNNER_TEMP/tool/bin/python" -m pip install --no-deps .
-          cli="$RUNNER_TEMP/tool/bin/agent-lab"
-          out="$RUNNER_TEMP/decision"
-          "$cli" audit examples/return.jsonl --budget 2 > "$out" || test "$?" -eq 1
-          grep -F 'HOLD | step 2 | call at or after grant revocation' "$out"
+          python3.12 -m venv "$RUNNER_TEMP/build"
+          "$RUNNER_TEMP/build/bin/python" -m pip install --only-binary=:all: --no-deps uv==0.13.5
+          export PATH="$RUNNER_TEMP/build/bin:$PATH"
+          bash smoke.sh

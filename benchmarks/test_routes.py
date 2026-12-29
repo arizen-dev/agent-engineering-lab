@@ -39,7 +39,7 @@ class RouteTests(unittest.TestCase):
         output = subprocess.check_output(
             [
                 sys.executable,
-                "-ESB",
+                "-B",
                 ROOT / "benchmarks/routes.py",
                 self.revoked,
                 self.clean,

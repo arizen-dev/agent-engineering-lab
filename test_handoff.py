@@ -21,10 +21,11 @@ class HandoffTests(unittest.TestCase):
         subprocess.run(
             [
                 sys.executable,
-                "-ESB",
+                "-B",
                 ROOT / "benchmarks/handoff.py",
                 ROOT / "recovery.py",
                 self.run_dir,
+                "--inject",
             ],
             check=True,
             capture_output=True,
@@ -39,12 +40,12 @@ class HandoffTests(unittest.TestCase):
         self.grants = json.loads(self.approval.read_text())
         self.prices = json.loads(self.tariff.read_text())
 
-    def check_result(self, expected):
+    def check_result(self, expected, *extra):
         before = self.db.read_bytes()
         result = subprocess.run(
             [
                 sys.executable,
-                "-ESB",
+                "-B",
                 "-m",
                 "agent_lab.cli",
                 "handoff",
@@ -53,8 +54,8 @@ class HandoffTests(unittest.TestCase):
                 self.approval,
                 "--tariff",
                 self.tariff,
+                *extra,
             ],
-            cwd=ROOT / "src",
             check=False,
             capture_output=True,
             text=True,
@@ -73,6 +74,25 @@ class HandoffTests(unittest.TestCase):
 
     def save_calls(self):
         self.calls.write_text("".join(json.dumps(row) + "\n" for row in self.rows))
+
+    def test_recover_original_after_bad_lookup_export(self):
+        for name, code, issue in (
+            ("conflict", 1, "lookup receipt_id mismatch"),
+            ("missing", 2, "missing lookup receipt_id"),
+        ):
+            path = self.run_dir / f"{name}.jsonl"
+            first, second = map(json.loads, path.read_text().splitlines())
+            self.assertEqual(first, self.rows[0])
+            self.assertNotEqual(second["receipt_id"], self.rows[1]["receipt_id"])
+            second["receipt_id"] = self.rows[1]["receipt_id"]
+            self.assertEqual(second, self.rows[1])
+            self.assertIn(issue, self.check_result(code, "--calls", path))
+        self.check_result(0)
+        with closing(sqlite3.connect(self.db)) as db:
+            self.assertEqual(
+                db.execute("SELECT receipt_id FROM measurements").fetchall(),
+                [(self.rows[1]["receipt_id"],)],
+            )
 
     def test_handoff_requires_all_write_fences(self):
         with closing(sqlite3.connect(self.db)) as db, db:

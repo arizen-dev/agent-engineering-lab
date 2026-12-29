@@ -58,8 +58,8 @@ From the checkout with the CLI installed, use a stable, nonsensitive local file.
 
 ```sh
 OUT=$(mktemp -d)
-python3 -ESB benchmarks/receiver.py recovery.py "$OUT/once" --close
-python3 -ESB benchmarks/receiver.py recovery.py "$OUT/twice" --duplicate --close
+python3 -B benchmarks/receiver.py recovery.py "$OUT/once" --close
+python3 -B benchmarks/receiver.py recovery.py "$OUT/twice" --duplicate --close
 agent-lab audit "$OUT/once/calls.jsonl" --budget 2 --history "$OUT/once/history.jsonl" --receiver "$OUT/once/receiver.sqlite"
 agent-lab audit "$OUT/twice/calls.jsonl" --budget 2 --history "$OUT/twice/history.jsonl" --receiver "$OUT/twice/receiver.sqlite"
 ```
@@ -102,7 +102,7 @@ A worker records a file size and times out. Can its replacement close the task w
 
 ```sh
 out=$(mktemp -d)/run
-python3 -ESB benchmarks/handoff.py recovery.py "$out"
+python3 -B benchmarks/handoff.py recovery.py "$out"
 agent-lab handoff "$out" --approval "$out/approval.json" --tariff "$out/tariff.json"
 ```
 

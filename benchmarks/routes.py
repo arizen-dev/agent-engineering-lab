@@ -2,12 +2,10 @@
 
 import argparse
 import json
-import sys
 from contextlib import redirect_stdout
 from pathlib import Path
 from time import monotonic_ns
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from agent_lab.cli import audit, read_lines
 from agent_lab.closure import closed_rows
 

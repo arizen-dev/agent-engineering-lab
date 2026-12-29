@@ -7,8 +7,6 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SOURCE = Path(__file__).resolve().parent / "src"
-
 
 class AuditTest(unittest.TestCase):
     def setUp(self):
@@ -36,7 +34,7 @@ class AuditTest(unittest.TestCase):
             result = subprocess.run(
                 [
                     sys.executable,
-                    "-ESB",
+                    "-B",
                     "-m",
                     "agent_lab.cli",
                     "audit",
@@ -44,7 +42,6 @@ class AuditTest(unittest.TestCase):
                     "--budget",
                     str(budget),
                 ],
-                cwd=SOURCE,
                 capture_output=True,
                 text=True,
                 check=False,

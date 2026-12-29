@@ -12,7 +12,7 @@ def amount(value):
     return type(value) is int and value >= 0
 
 
-def check_handoff(directory, approval_path, tariff_path):
+def check_handoff(directory, approval_path, tariff_path, calls_path=None):
     holds, gaps = {}, {}
 
     def lines(path, name):
@@ -33,7 +33,9 @@ def check_handoff(directory, approval_path, tariff_path):
     tariff = document(tariff_path, "tariff")
     history = lines(directory / "history.jsonl", "receiver history")
     calls = []
-    for step, line in enumerate(lines(directory / "calls.jsonl", "calls"), 1):
+    for step, line in enumerate(
+        lines(calls_path or directory / "calls.jsonl", "calls"), 1
+    ):
         try:
             calls.append(parse_object(line, step))
         except ValueError:
