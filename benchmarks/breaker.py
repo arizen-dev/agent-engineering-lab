@@ -54,12 +54,14 @@ def attempt(directory, source, request, granted, *, lose_reply=False):
             (key, digest, uuid4().hex, size),
         )
         row = db.execute(
-            "SELECT receipt_id FROM measurements WHERE idempotency_key=? "
-            "AND tool='record-size' AND revision=? AND bytes=?",
-            (key, digest, size),
+            "SELECT receipt_id FROM measurements JOIN budget "
+            "ON operation=idempotency_key AND digest=revision "
+            "WHERE operation=? AND digest=? AND used=? "
+            "AND tool='record-size' AND bytes=?",
+            (key, digest, used + 1, size),
         ).fetchone()
         if not row or not row[0]:
-            raise ValueError("receiver record does not match the operation")
+            raise ValueError("receiver record or budget does not match the attempt")
     # The counter and effect have both committed, even when the reply is lost.
     return ("TIMEOUT", None) if lose_reply else ("CONFIRMED", row[0])
 

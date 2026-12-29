@@ -73,3 +73,23 @@ class BreakerTests(unittest.TestCase):
         with closing(breaker.connect(self.root)) as db:
             db.execute("DROP TRIGGER reject")
         self.assertEqual(self.call()[0], "CONFIRMED")
+
+    def test_skipped_debit_cannot_write_or_return_a_receipt(self):
+        def skip_debit():
+            with closing(breaker.connect(self.root)) as db:
+                db.execute(
+                    "CREATE TRIGGER skip_debit BEFORE UPDATE OF used ON budget "
+                    "BEGIN SELECT RAISE(IGNORE); END"
+                )
+                with self.assertRaisesRegex(ValueError, "budget"):
+                    self.call()
+                db.execute("DROP TRIGGER skip_debit")
+
+        skip_debit()
+        self.assertEqual(breaker.observe(self.root), {"attempts": 0, "writes": 0})
+        self.assertEqual(self.call(lose_reply=True), ("TIMEOUT", None))
+        skip_debit()
+        self.assertEqual(breaker.observe(self.root), {"attempts": 1, "writes": 1})
+        self.assertEqual(self.call()[0], "CONFIRMED")
+        self.assertEqual(self.call(), ("LIMIT", None))
+        self.assertEqual(breaker.observe(self.root), {"attempts": 2, "writes": 1})

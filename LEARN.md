@@ -168,7 +168,7 @@ python3 -ESB benchmarks/breaker.py recovery.py "$lab/local"
 <details>
 <summary>Check the database and distinguish refusal from timeout</summary>
 
-[The receiver](benchmarks/breaker.py) measures a real file and pins its revision before the first call. Each invocation reopens SQLite. The attempt counter and write commit together. The first attempt records a measurement. A matching retry can recover the same receipt. A changed revision stops before writing. A missing file leaves the outcome unknown.
+[The receiver](benchmarks/breaker.py) measures a real file and pins its revision before the first call. Each invocation reopens SQLite. Before committing, the receiver checks the stored attempt count alongside the measurement. If the count fails to advance, [even an old matching receipt cannot confirm this attempt](test_breaker.py). The first attempt records a measurement. A matching retry can recover the same receipt. A changed revision stops before writing. A missing file leaves the outcome unknown.
 
 | After the first timeout | Next observation | Admitted attempts | Writes |
 | --- | --- | ---: | ---: |
