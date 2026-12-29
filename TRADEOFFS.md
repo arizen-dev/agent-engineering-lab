@@ -8,6 +8,8 @@ Use an ordinary count of dispatched requests to check a single tool budget on on
 
 The [two-run comparison](LEARN.md#which-evidence-should-a-reviewer-read-first) uses caller and receiver files in that order. Both reviewers see the revoked run first. With timely reads, each finds the same violation. Only the conditional reviewer leaves enough of a three-read allowance to inspect the clean run’s receiver. Given four reads, both can settle both runs. Prefer the fixed route when the held operation also needs a full investigation.
 
+Order changes the decision. Put the clean run first and both reviewers can settle both cases in three reads. The first two files resolve the clean run. The third file proves revocation on its own. Neither reviewer has inspected the second receiver for a possible write.
+
 The [comparison](benchmarks/routes.py) charges one read per file attempt. It discards late results, stops starting reads at the deadline and retains observed violations. A synchronous read may finish late. The local timing includes file reads and audit work. It excludes capture and makes no estimate of remote latency.
 
 ## When to stop
