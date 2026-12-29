@@ -152,3 +152,34 @@ With timely reads both hold the revoked run. At three reads only the conditional
 </details>
 
 [When to keep a plain check and how to time 10,000 calls](TRADEOFFS.md) · [Choose a workflow for another task](map.md)
+
+### Stop a retry loop across restarts
+
+A measurement commits and its reply is lost. Should reopening the tool reset the budget? Predict the number of committed writes if both replies disappear, or the grant is withdrawn between attempts.
+
+From the source root, use a fresh directory. The first command needs only Python 3.12. The second uses the optional Level 2 interpreter with `mcp==2.3.0`.
+
+```sh
+lab=$(mktemp -d)
+python3 -ESB benchmarks/breaker.py recovery.py "$lab/local"
+"$MCP_PYTHON" -IB benchmarks/refusal.py recovery.py "$lab/mcp"
+```
+
+<details>
+<summary>Check the database and distinguish refusal from timeout</summary>
+
+[The receiver](benchmarks/breaker.py) measures a real file and pins its revision before the first call. Each invocation reopens SQLite. The attempt counter and write commit together. The first attempt records a measurement. A matching retry can recover the same receipt. A changed revision stops before writing. A missing file leaves the outcome unknown.
+
+| After the first timeout | Next observation | Admitted attempts | Writes |
+| --- | --- | ---: | ---: |
+| Reply arrives on retry | CONFIRMED | 2 | 1 |
+| Second reply also lost | TIMEOUT, then LIMIT | 2 | 1 |
+| Grant withdrawn | REFUSED | 1 | 1 |
+
+Only TIMEOUT permits retry. LIMIT blocks a third measurement before file access. It cannot tell the caller whether an earlier write occurred. Inspect the receiver separately. A fresh grant matters even for returning a previous receipt.
+
+[The in-memory MCP harness](benchmarks/refusal.py) sends a nested grant override, an authorized call, a revoked replay, a restored call and one over budget. Read the tool error flag alongside the receiver counts. A refused call must expose no receipt. The host chooses the file and supplies the grant. A tool argument cannot grant access.
+
+This lab uses one trusted local database per operation. Deleting it removes the history. The cap covers admitted measurements, not refused requests or transport load. The simulated loss happens after commit. This does not make an external service and a caller journal atomic. Keep a direct read when no durable write is required.
+
+</details>
