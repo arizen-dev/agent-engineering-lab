@@ -2,6 +2,8 @@
 
 A practical guide to choosing how much work to delegate and checking what an agent actually did.
 
+Already have a log? [Join MCP calls or OpenAI function items to application evidence](ARCHITECTURE.md). Before you count retries, decide whether you observed a proposal, a dispatched request or a committed effect. [Compare the audit with a plain count](TRADEOFFS.md).
+
 | Start with | When it earns its cost | What to check |
 |---|---|---|
 | Fixed workflow | The same inputs always require the same steps. | Can a lookup and an explicit rule solve the task? |

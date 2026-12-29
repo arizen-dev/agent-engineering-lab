@@ -7,6 +7,9 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
+from .wire import label as token
+from .wire import project
+
 LIMIT = 8 * 1024 * 1024
 
 
@@ -19,15 +22,6 @@ def unique_object(pairs):
 
 def reject_constant(_):
     raise ValueError("nonfinite JSON value")
-
-
-def token(value):
-    return (
-        isinstance(value, str)
-        and value.isprintable()
-        and value.strip() == value
-        and bool(value)
-    )
 
 
 def instant(value):
@@ -48,12 +42,7 @@ def revision(value):
     return token(value) or (type(value) is int and value >= 0)
 
 
-def audit(lines, budget):
-    receipts = {}
-    owners = {}
-    holds = {}
-    unknown = {}
-    previous = attempts = 0
+def objects(lines):
     for line_no, line in enumerate(lines, 1):
         try:
             row = json.loads(
@@ -65,6 +54,19 @@ def audit(lines, budget):
             ) from None
         if type(row) is not dict:
             raise ValueError(f"line {line_no}: expected a JSON object")
+        yield row
+
+
+def audit(lines, budget, protocol="native", evidence=()):
+    receipts = {}
+    owners = {}
+    holds = {}
+    unknown = {}
+    previous = attempts = 0
+    rows = objects(lines)
+    if protocol != "native":
+        rows = project(rows, protocol, objects(evidence), unknown)
+    for line_no, row in enumerate(rows, 1):
         step = row.get("step")
         if type(step) is not int or step <= previous:
             raise ValueError(
@@ -111,7 +113,7 @@ def audit(lines, budget):
             )
         if owners.setdefault((tool, receipt), key) != key:
             holds.setdefault("receipt reused across operation keys", step)
-    if not attempts:
+    if not attempts and not unknown:
         raise ValueError("empty trace")
     status = 1 if holds else 2 if unknown else 0
     print(
@@ -124,6 +126,17 @@ def audit(lines, budget):
     return status
 
 
+def read_lines(path):
+    if str(path) == "-":
+        raw = sys.stdin.buffer.read(LIMIT + 1)
+    else:
+        with path.open("rb") as stream:
+            raw = stream.read(LIMIT + 1)
+    if len(raw) > LIMIT:
+        raise ValueError("input exceeds 8 MiB")
+    return raw.decode("utf-8").splitlines()
+
+
 def main():
     parser = argparse.ArgumentParser(
         prog="agent-lab", description="Audit a local tool-call trace offline."
@@ -132,24 +145,34 @@ def main():
     check = sub.add_parser(
         "audit", help="check a JSONL trace against a shared attempt budget"
     )
-    check.add_argument(
-        "trace", type=Path, help="one tool attempt per line, or - for stdin"
-    )
+    check.add_argument("trace", type=Path, help="JSONL records, or - for stdin")
     check.add_argument(
         "--budget", type=int, required=True, help="maximum calls, including retries"
     )
+    check.add_argument(
+        "--format", choices=("native", "mcp", "openai"), default="native"
+    )
+    check.add_argument(
+        "--evidence",
+        type=Path,
+        help="trusted JSONL by call_id and tool for protocol traces",
+    )
     args = parser.parse_args()
+    if args.evidence and args.format == "native":
+        parser.error("--evidence requires a protocol format")
+    if str(args.trace) == str(args.evidence) == "-":
+        parser.error("only one input may use stdin")
     if args.budget < 0:
         parser.error("--budget must be nonnegative")
     try:
-        if str(args.trace) == "-":
-            raw = sys.stdin.buffer.read(LIMIT + 1)
-        else:
-            with args.trace.open("rb") as stream:
-                raw = stream.read(LIMIT + 1)
-        if len(raw) > LIMIT:
-            raise ValueError("trace exceeds 8 MiB")
-        return audit(raw.decode("utf-8").splitlines(), args.budget)
+        lines = read_lines(args.trace)
+        evidence = ()
+        if args.evidence:
+            try:
+                evidence = read_lines(args.evidence)
+            except (OSError, ValueError):
+                print("INCONCLUSIVE | application evidence unavailable")
+        return audit(lines, args.budget, args.format, evidence)
     except (OSError, UnicodeError):
         print("INCONCLUSIVE | check trace access and UTF-8 encoding")
     except ValueError as exc:
