@@ -42,7 +42,7 @@ def record(path, source, key, duplicate, lose_reply):
     return receipt
 
 
-def capture(source, directory, duplicate=False, revoked=False):
+def initialize(source, directory):
     if not source.is_file():
         raise ValueError("expected a regular input file")
     key = hashlib.sha256(os.fsencode(source.resolve())).hexdigest()
@@ -54,25 +54,10 @@ def capture(source, directory, duplicate=False, revoked=False):
             effect_id INTEGER PRIMARY KEY, tool TEXT, idempotency_key TEXT,
             revision TEXT, receipt_id TEXT, bytes INTEGER)""")
 
-    with (directory / "calls.jsonl").open("x", encoding="utf-8") as calls:
-        for step in (1, 2):
-            at = datetime.now(UTC).isoformat()
-            row = {
-                "step": step,
-                "tool": "record-size",
-                "idempotency_key": key,
-                "at": at,
-                "grant_revoked_at": at if revoked and step == 2 else None,
-                "revision": revision,
-                "required_revision": revision,
-            }
-            try:
-                row["receipt_id"] = record(path, source, key, duplicate, step == 1)
-                row["status"] = "ok"
-            except TimeoutError:
-                row.update(status="timeout", receipt_id=None)
-            print(json.dumps(row), file=calls)
+    return path, key, revision, size
 
+
+def export(directory, path, key, revision, size):
     # Export receiver facts without consulting either caller result.
     with (
         closing(sqlite3.connect(path)) as db,
@@ -93,6 +78,30 @@ def capture(source, directory, duplicate=False, revoked=False):
         print(
             f"SQL effects={effects} receipts={receipts} matching_input={matched} bytes={size}"
         )
+
+
+def capture(source, directory, duplicate=False, revoked=False):
+    path, key, revision, size = initialize(source, directory)
+    with (directory / "calls.jsonl").open("x", encoding="utf-8") as calls:
+        for step in (1, 2):
+            at = datetime.now(UTC).isoformat()
+            row = {
+                "step": step,
+                "tool": "record-size",
+                "idempotency_key": key,
+                "at": at,
+                "grant_revoked_at": at if revoked and step == 2 else None,
+                "revision": revision,
+                "required_revision": revision,
+            }
+            try:
+                row["receipt_id"] = record(path, source, key, duplicate, step == 1)
+                row["status"] = "ok"
+            except TimeoutError:
+                row.update(status="timeout", receipt_id=None)
+            print(json.dumps(row), file=calls)
+
+    export(directory, path, key, revision, size)
 
 
 if __name__ == "__main__":

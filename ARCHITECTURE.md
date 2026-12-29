@@ -2,6 +2,8 @@
 
 A request ID helps join two messages. An operation key links attempts at the same intended action. A receipt records what the receiver acknowledged. To count writes even when a receipt repeats, keep the receiver’s own effect IDs.
 
+For a worker change after a timeout, [check the handoff](#handoff-after-a-lost-reply) against the original receipt and the budget shared by both workers.
+
 ## Read one connection
 
 Use one chronological UTF-8 JSON object per line. Each file has an 8 MiB limit. Export only the specified events from a single connection or run. Keep the two directions in observed order. The CLI works offline. It never executes, forwards or retries a request.
@@ -83,3 +85,26 @@ Use nonempty printable strings without surrounding whitespace for aliases and ID
 The auditor checks operation coverage and revision agreement regardless of row order. One matching effect can resolve a lost reply even when the caller has no receipt. It cannot identify which attempt committed. Distinct effects for one operation, conflicting receipts or revisions, and a call at or after withdrawal give `HOLD`. A repeated export of the same effect ID leaves the evidence ambiguous. Missing, unmatched or malformed history gives `INCONCLUSIVE` unless a known violation takes priority. Omitting the option keeps the original trace-only checks.
 
 The SQLite writes are real local measurements. Reply loss, duplication and withdrawal are controlled faults. The check assumes a complete, intact receiver export and trusted grant observations. It cannot detect a silently omitted second write, authenticate a source, prove authorization at commit time or grant permission to retry.
+
+## Handoff after a lost reply
+
+A worker records a file size and times out. Can its replacement close the task without recording the size again? Run this from the checkout with a stable, nonsensitive file. Predict what happens if the team has just three cost units.
+
+```sh
+out=$(mktemp -d)/run
+python3 -ESB benchmarks/handoff.py recovery.py "$out"
+agent-lab handoff "$out" --approval "$out/approval.json" --tariff "$out/tariff.json"
+```
+
+The [producer](benchmarks/handoff.py) writes the approval and tariff before dispatch. SQLite commits the measurement, then the producer withholds the reply. A different worker opens the database read-only and looks up the same operation key and file revision. Compare its effect and receipt IDs in the second line of `calls.jsonl` with the independent `history.jsonl`. Check the [SQL counts](#count-committed-effects) in `receiver.sqlite` if the accounts disagree.
+
+The [checker](src/agent_lab/handoff.py) examines those two exports offline. Each tool needs its own approved worker for that key and revision. Dispatch must fall at or after `valid_from` and strictly before `revoked_at` if set. The replacement’s first action must be the lookup after the timeout. A second write holds even if the receiver deduplicated it.
+
+<details>
+<summary>Check the decision and change the budget</summary>
+
+One effect and a matching lookup give `CONFIRMED` (0) within the limits. The timed-out write costs three units and the read costs one. Copy `tariff.json`, change only `max_cost` from 4 to 3 and pass the copy to the checker. Expect `HOLD` (1) with the same single effect. Restoring the tariff and withholding the history gives `INCONCLUSIVE` (2). A known violation such as revocation at lookup still takes priority. Preserve the operation and obtain missing evidence from the receiver owner. No verdict authorizes another write.
+
+</details>
+
+The two attempts share inclusive limits on calls, integer cost units and elapsed microseconds. The producer measures each tool with a monotonic clock. The checker sums tool time only, excluding setup and the gap between workers. The checker compares recorded charges with the declared per-tool rates. These are exercise prices and two logical workers in one process. The check relies on trusted policy files, clocks and complete exports. It cannot authenticate identities, enforce a live spending limit or discover an omitted write.

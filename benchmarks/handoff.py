@@ -1,0 +1,91 @@
+"""One real file measurement and a replacement worker's read-only receipt lookup."""
+
+import argparse
+import json
+import sqlite3
+from contextlib import closing
+from datetime import UTC, datetime
+from pathlib import Path
+from time import perf_counter_ns
+from uuid import uuid4
+
+from receiver import export, initialize, record
+
+
+def lookup(path, key, revision):
+    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        rows = db.execute(
+            "SELECT effect_id,receipt_id FROM measurements "
+            "WHERE tool='record-size' AND idempotency_key=? AND revision=? LIMIT 2",
+            (key, revision),
+        ).fetchall()
+    if len(rows) == 1:
+        return str(rows[0][0]), rows[0][1]
+    return None, None
+
+
+def capture(source, directory):
+    path, key, revision, size = initialize(source, directory)
+    scope = {"idempotency_key": key, "revision": revision}
+    workers = {"record-size": uuid4().hex, "lookup-receipt": uuid4().hex}
+    # Declare the exercise policy before any dispatch, separately from the trace.
+    approval = {**scope}
+    for tool, worker in workers.items():
+        approval[tool] = {
+            "worker": worker,
+            "approved": True,
+            "valid_from": datetime.now(UTC).isoformat(),
+            "revoked_at": None,
+        }
+    tariff = {
+        "record-size": 3,
+        "lookup-receipt": 1,
+        "max_cost": 4,
+        "max_calls": 2,
+        "max_elapsed_us": 1000000,
+    }
+    for name, data in (("approval", approval), ("tariff", tariff)):
+        (directory / f"{name}.json").write_text(
+            json.dumps(data, indent=2) + "\n", encoding="utf-8"
+        )
+
+    with (directory / "calls.jsonl").open("x", encoding="utf-8") as calls:
+        for step, (tool, worker) in enumerate(workers.items(), 1):
+            at = datetime.now(UTC).isoformat()
+            start = perf_counter_ns()
+            if tool == "record-size":
+                try:
+                    record(path, source, key, duplicate=False, lose_reply=True)
+                except TimeoutError:
+                    status, effect, receipt = "timeout", None, None
+                else:
+                    raise RuntimeError("expected a lost reply")
+            else:
+                effect, receipt = lookup(path, key, revision)
+                status = "ok" if effect else "unknown"
+            elapsed = (perf_counter_ns() - start) // 1000
+            row = {
+                **scope,
+                "step": step,
+                "tool": tool,
+                "worker": worker,
+                "at": at,
+                "status": status,
+                "effect_id": effect,
+                "receipt_id": receipt,
+                "elapsed_us": elapsed,
+                "cost": tariff[tool],
+            }
+            print(json.dumps(row), file=calls, flush=True)
+    export(directory, path, key, revision, size)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=Path)
+    parser.add_argument("directory", type=Path)
+    args = parser.parse_args()
+    try:
+        capture(args.source, args.directory)
+    except (OSError, ValueError, sqlite3.Error) as error:
+        parser.error(str(error))

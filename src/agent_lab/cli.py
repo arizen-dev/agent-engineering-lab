@@ -119,6 +119,7 @@ def reconcile(lines, operations, receipts, owners, holds, unknown):
     print(
         f"Receiver operations {len(effects)}/{len(operations)} | distinct effects {len(seen)}"
     )
+    return effects
 
 
 def audit(lines, budget, protocol="native", evidence=(), history=None):
@@ -239,7 +240,17 @@ def main():
         type=Path,
         help="independent receiver JSONL, one row per committed effect",
     )
+    handoff = sub.add_parser(
+        "handoff", help="check a replacement worker's receipt lookup"
+    )
+    handoff.add_argument("directory", type=Path)
+    handoff.add_argument("--approval", type=Path, required=True)
+    handoff.add_argument("--tariff", type=Path, required=True)
     args = parser.parse_args()
+    if args.command == "handoff":
+        from .handoff import check_handoff
+
+        return check_handoff(args.directory, args.approval, args.tariff)
     if args.evidence and args.format == "native":
         parser.error("--evidence requires a protocol format")
     if sum(str(p) == "-" for p in (args.trace, args.evidence, args.history)) > 1:
