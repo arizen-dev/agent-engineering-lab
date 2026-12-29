@@ -1,0 +1,28 @@
+name: Agent engineering exercises
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Run the examples and controls
+        run: |
+          python3.12 -ESB incident.py --budget 1
+          python3.12 -ESB incident.py
+          python3.12 -ESB lab.py --case "two lost replies"
+          python3.12 -ESB availability.py
+          python3.12 -ESB audit.py
+          python3.12 -ESB -m unittest -v
+      - name: Install the CLI and check the recorded decisions
+        run: |
+          python3.12 -m venv "$RUNNER_TEMP/tool"
+          "$RUNNER_TEMP/tool/bin/python" -m pip install --no-deps .
+          cli="$RUNNER_TEMP/tool/bin/agent-lab"
+          out="$RUNNER_TEMP/decision"
+          "$cli" audit examples/return.jsonl --budget 2 > "$out" || test "$?" -eq 1
+          grep -F 'HOLD | step 2 | call at or after grant revocation' "$out"

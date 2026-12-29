@@ -1,0 +1,44 @@
+vars: {
+  d2-config: {
+    layout-engine: elk
+    pad: 10
+  }
+}
+direction: down
+style.fill: "#FFFFFF"
+classes: {
+  step: {
+    width: 356
+    height: 110
+    style: {
+      fill: "#FFFFFF"
+      stroke: "#386283"
+      font-color: "#153B58"
+      font-size: 22
+      border-radius: 9
+    }
+  }
+  gap: {
+    style.fill: "#FFF1DA"
+    style.stroke: "#A7660D"
+    style.font-color: "#753D05"
+  }
+}
+start: "One approved order\nTwo notebooks\nSave the intent before sending" {
+  class: step
+  style.fill: "#102C40"
+  style.stroke: "#102C40"
+  style.font-color: "#FFFFFF"
+}
+order: "Shop accepts the order\nReply lost\nCaller sees UNKNOWN" {class: [step; gap]}
+look: "Read the shop receipt\nMatch the operation and terms\nOrder CONFIRMED" {class: step}
+grant: "Check permission to ship\nNo grant? Stop here.\nIn this run the grant matches." {class: step}
+ship: "Shipping records one shipment\nReply lost\nCaller sees UNKNOWN" {class: [step; gap]}
+done: "Recheck grant and records\nShipment CONFIRMED\n1 order · 1 shipment record" {
+  class: step
+  style.fill: "#DDF3E9"
+  style.stroke: "#328362"
+  style.font-color: "#154E3D"
+}
+start -> order -> look -> grant -> ship -> done
+( * -> * )[*].style.stroke: "#25445C"

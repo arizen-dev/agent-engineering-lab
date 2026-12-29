@@ -1,0 +1,18 @@
+{
+  "max_reads": 4,
+  "deadline_ms": 105,
+  "alerts": [
+    {
+      "service": "labels", "window": 21, "revision": 3,
+      "metrics_ms": 60, "deployment_ms": 45,
+      "metrics": {"revision": 3, "errors": 4, "requests": 100},
+      "deployment": {"revision": 3, "changed": true}
+    },
+    {
+      "service": "labels", "window": 22, "revision": 3,
+      "metrics_ms": 60, "deployment_ms": 45,
+      "metrics": {"revision": 3, "errors": 5, "requests": 100},
+      "deployment": {"revision": 3, "changed": true}
+    }
+  ]
+}

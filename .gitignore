@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+dist/
+build/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+.env
+.env.*
+
+# Local input files from the quickstart
+/trace.jsonl

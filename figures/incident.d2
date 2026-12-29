@@ -1,0 +1,52 @@
+# incident.py --budget 2 · independent plans on the same six synthetic alerts
+vars: {
+  d2-config: {
+    layout-engine: elk
+    pad: 10
+  }
+}
+style.fill: "#FFFFFF"
+grid-columns: 1
+grid-gap: 12
+classes: {
+  step: {
+    width: 356
+    height: 110
+    style: {
+      fill: "#FFFFFF"
+      stroke: "#386283"
+      font-color: "#153B58"
+      font-size: 22
+      border-radius: 9
+    }
+  }
+  gap: {
+    style.fill: "#FFF1DA"
+    style.stroke: "#A7660D"
+    style.font-color: "#753D05"
+  }
+}
+budget: "Six checkout alerts\nWorkers share a limit of\ntwo reads per alert." {
+  class: step
+  style.fill: "#102C40"
+  style.stroke: "#102C40"
+  style.font-color: "#FFFFFF"
+}
+conditional: "Conditional · 9 reads\nRead metrics first. Check\ndeployments only for a valid\nerror rate of 5% or more.\n6 metrics + 3 deployment reads" {
+  class: step
+  height: 164
+}
+parallel: "Parallel · 12 reads\nStart both reads together\nfor every alert.\n6 metrics + 6 deployment reads" {
+  class: step
+  height: 136
+}
+difference: "Three extra deployment reads\nOne quiet alert, one missing\nmetrics report and one alert\nwith no traffic." {
+  class: [step; gap]
+  height: 136
+}
+result: "Both plans agreed on all six\n1 below threshold · 3 abstentions\n1 release check · 1 service check" {
+  class: step
+  style.fill: "#DDF3E9"
+  style.stroke: "#328362"
+  style.font-color: "#154E3D"
+}

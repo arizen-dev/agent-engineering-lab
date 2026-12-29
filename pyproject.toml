@@ -1,0 +1,25 @@
+[build-system]
+requires = ["uv_build==0.13.5"]
+build-backend = "uv_build"
+
+[project]
+name = "agent-engineering-lab"
+version = "0.1.0"
+description = "Audit tool calls, authority and receiver receipts in a local agent trace"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+authors = [{ name = "Igor Bobriakov" }]
+license = "MIT"
+license-files = ["LICENSE"]
+
+[project.scripts]
+agent-lab = "agent_lab.cli:main"
+
+[project.urls]
+Source = "https://github.com/arizen-dev/agent-engineering-lab"
+Issues = "https://github.com/arizen-dev/agent-engineering-lab/issues"
+
+[tool.uv.build-backend]
+module-name = "agent_lab"
+source-include = ["*.md", "*.py", "alerts.json", "examples/return.jsonl", "figures/**"]

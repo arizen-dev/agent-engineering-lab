@@ -1,0 +1,2 @@
+{"step":1,"tool":"issue-label","status":"timeout","idempotency_key":"return-45","grant_revoked_at":null,"receipt_id":"label-73","at":"2026-03-10T09:00:00Z","revision":"v4","required_revision":"v4"}
+{"step":2,"tool":"issue-label","status":"replayed","idempotency_key":"return-45","grant_revoked_at":"2026-03-10T09:00:05Z","receipt_id":"label-73","at":"2026-03-10T09:00:05Z","revision":"v4","required_revision":"v4"}
