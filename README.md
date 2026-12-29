@@ -21,7 +21,7 @@ pip install -e .
 agent-lab audit examples/return.jsonl --budget 2
 ```
 
-The [two attempts](examples/return.jsonl) used exactly two calls and produced one distinct receipt ID. The grant ended at the instant of the second call. Expect `HOLD` and exit 1. Reusing the receipt controls duplication. It cannot renew permission.
+The [two attempts](examples/return.jsonl) used exactly two calls and produced one distinct receipt ID. The grant ended at the instant of the second call. Expect `HOLD` and exit 1. The receipt cannot renew permission. To check for two writes under one receipt, [compare the calls with the receiver’s own history](ARCHITECTURE.md#count-committed-effects).
 
 For a control, copy the example to a private directory and set the second `grant_revoked_at` to `null`, meaning the grant was still active. The same receipt now passes. A second receipt for the same operation would require reconciliation. A missing receiver record leaves the effect unknown. In a real incident, preserve the original trace and ask the receiver for evidence before another write.
 

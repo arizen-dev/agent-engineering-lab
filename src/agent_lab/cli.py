@@ -42,22 +42,87 @@ def revision(value):
     return token(value) or (type(value) is int and value >= 0)
 
 
+def parse_object(line, line_no):
+    try:
+        row = json.loads(
+            line, object_pairs_hook=unique_object, parse_constant=reject_constant
+        )
+    except (ValueError, RecursionError):
+        raise ValueError(
+            f"line {line_no}: expected a single JSON object with unique keys"
+        ) from None
+    if type(row) is not dict:
+        raise ValueError(f"line {line_no}: expected a JSON object")
+    return row
+
+
 def objects(lines):
     for line_no, line in enumerate(lines, 1):
+        yield parse_object(line, line_no)
+
+
+def reconcile(lines, operations, receipts, owners, holds, unknown):
+    """Count receiver writes by their own IDs, independently of acknowledgments."""
+    effects = {}
+    seen = {}
+    for line_no, line in enumerate(lines, 1):
         try:
-            row = json.loads(
-                line, object_pairs_hook=unique_object, parse_constant=reject_constant
-            )
-        except (ValueError, RecursionError):
-            raise ValueError(
-                f"line {line_no}: expected a single JSON object with unique keys"
-            ) from None
-        if type(row) is not dict:
-            raise ValueError(f"line {line_no}: expected a JSON object")
-        yield row
+            row = parse_object(line, line_no)
+        except ValueError:
+            unknown.setdefault("malformed receiver history", None)
+            continue
+        if row.keys() - {
+            "tool",
+            "idempotency_key",
+            "revision",
+            "effect_id",
+            "receipt_id",
+        }:
+            unknown.setdefault("unexpected receiver fields", None)
+        tool, key = row.get("tool"), row.get("idempotency_key")
+        if not token(tool) or not token(key) or (tool, key) not in operations:
+            unknown.setdefault("unmatched receiver history", None)
+            continue
+        operation = tool, key
+        step, actual = operations[operation]
+        observed, effect, receipt = (
+            row.get("revision"),
+            row.get("effect_id"),
+            row.get("receipt_id"),
+        )
+        if not revision(observed):
+            unknown.setdefault("missing receiver revision", step)
+        elif revision(actual) and observed != actual:
+            holds.setdefault("receiver revision conflicts with attempt", step)
+        if not token(receipt):
+            unknown.setdefault("missing receiver receipt", step)
+        else:
+            if receipts.setdefault(operation, receipt) != receipt:
+                holds.setdefault("conflicting receipt for receiver operation", step)
+            if owners.setdefault((tool, receipt), key) != key:
+                holds.setdefault("receiver receipt reused across operation keys", step)
+        if not token(effect):
+            unknown.setdefault("missing receiver effect ID", step)
+            continue
+        if (tool, effect) in seen:
+            if seen[tool, effect] != key:
+                holds.setdefault("conflicting receiver effect binding", step)
+            else:
+                unknown.setdefault("repeated receiver effect ID", step)
+        seen[tool, effect] = key
+        if effects.setdefault(operation, effect) != effect:
+            holds.setdefault("multiple receiver effects for one operation", step)
+
+    for operation, (step, _) in operations.items():
+        if operation not in effects:
+            unknown.setdefault("missing receiver history for operation", step)
+    print(
+        f"Receiver operations {len(effects)}/{len(operations)} | distinct effects {len(seen)}"
+    )
 
 
-def audit(lines, budget, protocol="native", evidence=()):
+def audit(lines, budget, protocol="native", evidence=(), history=None):
+    operations = {}
     receipts = {}
     owners = {}
     holds = {}
@@ -101,6 +166,15 @@ def audit(lines, budget, protocol="native", evidence=()):
         if not token(tool) or not token(key):
             unknown.setdefault("supply tool and operation key", step)
             continue
+        if history is not None:
+            _, first_revision = operations.setdefault((tool, key), (step, actual))
+            if not revision(first_revision):
+                operations[tool, key] = step, actual
+            elif revision(actual) and first_revision != actual:
+                holds.setdefault("operation reused across revisions", step)
+            if receipt is None:
+                # The independent ledger can settle the operation after a lost reply.
+                continue
         if not token(receipt):
             # A later success alone cannot establish what the lost attempt did.
             unknown.setdefault(
@@ -115,13 +189,16 @@ def audit(lines, budget, protocol="native", evidence=()):
             holds.setdefault("receipt reused across operation keys", step)
     if not attempts and not unknown:
         raise ValueError("empty trace")
+    if history is not None:
+        reconcile(history, operations, receipts.copy(), owners.copy(), holds, unknown)
     status = 1 if holds else 2 if unknown else 0
     print(
         f"Calls {attempts}/{budget} | receipted operations {len(receipts)} | distinct receipts {len(owners)}"
     )
     for issues, label in ((holds, "HOLD"), (unknown, "INCONCLUSIVE")):
         for reason, step in issues.items():
-            print(f"{label} | step {step} | {reason}")
+            where = f"step {step}" if step is not None else "history"
+            print(f"{label} | {where} | {reason}")
     print(("PASS", "HOLD", "INCONCLUSIVE")[status])
     return status
 
@@ -157,10 +234,15 @@ def main():
         type=Path,
         help="trusted JSONL by call_id and tool for protocol traces",
     )
+    check.add_argument(
+        "--history",
+        type=Path,
+        help="independent receiver JSONL, one row per committed effect",
+    )
     args = parser.parse_args()
     if args.evidence and args.format == "native":
         parser.error("--evidence requires a protocol format")
-    if str(args.trace) == str(args.evidence) == "-":
+    if sum(str(p) == "-" for p in (args.trace, args.evidence, args.history)) > 1:
         parser.error("only one input may use stdin")
     if args.budget < 0:
         parser.error("--budget must be nonnegative")
@@ -172,7 +254,14 @@ def main():
                 evidence = read_lines(args.evidence)
             except (OSError, ValueError):
                 print("INCONCLUSIVE | application evidence unavailable")
-        return audit(lines, args.budget, args.format, evidence)
+        history = None
+        if args.history:
+            try:
+                history = read_lines(args.history)
+            except (OSError, ValueError):
+                print("INCONCLUSIVE | receiver history unavailable")
+                history = []
+        return audit(lines, args.budget, args.format, evidence, history)
     except (OSError, UnicodeError):
         print("INCONCLUSIVE | check trace access and UTF-8 encoding")
     except ValueError as exc:
