@@ -1,8 +1,9 @@
-"""Capture actual local MCP tool traffic. Only this producer needs mcp 2.3.0."""
+"""Capture local MCP traffic. Optionally encode the same calls as Responses items."""
 
 import argparse
 import asyncio
 import json
+from contextlib import ExitStack
 from datetime import UTC, datetime
 from pathlib import Path
 from time import perf_counter
@@ -44,12 +45,17 @@ class Capture:
         return message
 
 
-async def run(dest, count):
+async def run(dest, count, also_openai=False):
     server = MCPServer("read-only")
     root = Path(__file__).resolve().parents[1]
     files = sorted(root.glob("*.md"))
     if not files or count < 1:
         raise ValueError("use a positive call count and a checkout with Markdown files")
+    if also_openai:
+        from openai.types.responses import (
+            ResponseFunctionToolCall,
+            ResponseFunctionToolCallOutputItem,
+        )
     dest.mkdir()
     receipts = []
     pending = {}
@@ -62,10 +68,12 @@ async def run(dest, count):
         return size
 
     start = perf_counter()
-    with (
-        (dest / "calls.jsonl").open("x") as trace,
-        (dest / "evidence.jsonl").open("x") as evidence,
-    ):
+    with ExitStack() as stack:
+        trace = stack.enter_context((dest / "calls.jsonl").open("x"))
+        evidence = stack.enter_context((dest / "evidence.jsonl").open("x"))
+        if also_openai:
+            items = stack.enter_context((dest / "items.jsonl").open("x"))
+            facts = stack.enter_context((dest / "item-facts.jsonl").open("x"))
 
         def save(message):
             row = message.message.model_dump(
@@ -73,6 +81,15 @@ async def run(dest, count):
             )
             if row.get("method") == "tools/call":
                 pending[row["id"]] = datetime.now(UTC).isoformat()
+                if also_openai:
+                    request = ResponseFunctionToolCall(
+                        type="function_call",
+                        name=row["params"]["name"],
+                        call_id=f"c{row['id']}",
+                        arguments=json.dumps(row["params"]["arguments"]),
+                        status="completed",
+                    )
+                    print(request.model_dump_json(), file=items)
             elif row.get("id") not in pending:
                 return
             elif "result" not in row:
@@ -90,6 +107,16 @@ async def run(dest, count):
                     "receipt_id": str(receipts[-1]),
                 }
                 print(json.dumps(record), file=evidence)
+                if also_openai:
+                    reply = ResponseFunctionToolCallOutputItem(
+                        type="function_call_output",
+                        id=f"o{key}",
+                        call_id=f"c{key}",
+                        output=json.dumps(row["result"]["structuredContent"]),
+                        status="completed",
+                    )
+                    print(reply.model_dump_json(), file=items)
+                    print(json.dumps({**record, "call_id": reply.call_id}), file=facts)
             print(json.dumps(row), file=trace)
 
         async with (
@@ -113,5 +140,10 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("directory", type=Path, help="new directory outside the checkout")
     cli.add_argument("--count", type=int, default=10_000)
+    cli.add_argument(
+        "--also-openai",
+        action="store_true",
+        help="also serialize the observed calls with local OpenAI SDK types, without a model request",
+    )
     args = cli.parse_args()
-    asyncio.run(run(args.directory, args.count))
+    asyncio.run(run(args.directory, args.count, args.also_openai))
