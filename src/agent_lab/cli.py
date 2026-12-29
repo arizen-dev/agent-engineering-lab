@@ -4,9 +4,11 @@ import argparse
 import json
 import re
 import sys
+from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 
+from .closure import closed_rows
 from .wire import label as token
 from .wire import project
 
@@ -61,8 +63,9 @@ def objects(lines):
         yield parse_object(line, line_no)
 
 
-def reconcile(lines, operations, receipts, owners, holds, unknown):
+def reconcile(lines, operations, receipts, owners, holds, unknown, closed=None):
     """Count receiver writes by their own IDs, independently of acknowledgments."""
+    exported = Counter()
     effects = {}
     seen = {}
     for line_no, line in enumerate(lines, 1):
@@ -71,6 +74,7 @@ def reconcile(lines, operations, receipts, owners, holds, unknown):
         except ValueError:
             unknown.setdefault("malformed receiver history", None)
             continue
+        exported[json.dumps(row, sort_keys=True)] += 1
         if row.keys() - {
             "tool",
             "idempotency_key",
@@ -113,19 +117,21 @@ def reconcile(lines, operations, receipts, owners, holds, unknown):
         if effects.setdefault(operation, effect) != effect:
             holds.setdefault("multiple receiver effects for one operation", step)
 
+    if closed is None:
+        unknown.setdefault("receiver closure unavailable", None)
+    elif exported != closed:
+        unknown.setdefault("history differs from closed receiver", None)
     for operation, (step, _) in operations.items():
         if operation not in effects:
             unknown.setdefault("missing receiver history for operation", step)
     print(
         f"Receiver operations {len(effects)}/{len(operations)} | distinct effects {len(seen)}"
     )
-    print(
-        "History check requires a complete receiver export. Omitted writes are invisible."
-    )
+    print("History check requires a complete receiver export and a closed receiver.")
     return effects
 
 
-def audit(lines, budget, protocol="native", evidence=(), history=None):
+def audit(lines, budget, protocol="native", evidence=(), history=None, closed=None):
     operations = {}
     receipts = {}
     owners = {}
@@ -194,7 +200,9 @@ def audit(lines, budget, protocol="native", evidence=(), history=None):
     if not attempts and not unknown:
         raise ValueError("empty trace")
     if history is not None:
-        reconcile(history, operations, receipts.copy(), owners.copy(), holds, unknown)
+        reconcile(
+            history, operations, receipts.copy(), owners.copy(), holds, unknown, closed
+        )
     status = 1 if holds else 2 if unknown else 0
     print(
         f"Calls {attempts}/{budget} | receipted operations {len(receipts)} | distinct receipts {len(owners)}"
@@ -243,6 +251,9 @@ def main():
         type=Path,
         help="independent receiver JSONL, one row per committed effect",
     )
+    check.add_argument(
+        "--receiver", type=Path, help="trusted closed SQLite receiver for --history"
+    )
     handoff = sub.add_parser(
         "handoff", help="check a replacement worker's receipt lookup"
     )
@@ -254,6 +265,8 @@ def main():
         from .handoff import check_handoff
 
         return check_handoff(args.directory, args.approval, args.tariff)
+    if args.receiver and not args.history:
+        parser.error("--receiver requires --history")
     if args.evidence and args.format == "native":
         parser.error("--evidence requires a protocol format")
     if sum(str(p) == "-" for p in (args.trace, args.evidence, args.history)) > 1:
@@ -275,7 +288,14 @@ def main():
             except (OSError, ValueError):
                 print("INCONCLUSIVE | receiver history unavailable")
                 history = []
-        return audit(lines, args.budget, args.format, evidence, history)
+        return audit(
+            lines,
+            args.budget,
+            args.format,
+            evidence,
+            history,
+            closed_rows(args.receiver),
+        )
     except (OSError, UnicodeError):
         print("INCONCLUSIVE | check trace access and UTF-8 encoding")
     except ValueError as exc:

@@ -74,6 +74,11 @@ class HandoffTests(unittest.TestCase):
     def save_calls(self):
         self.calls.write_text("".join(json.dumps(row) + "\n" for row in self.rows))
 
+    def test_handoff_requires_all_write_fences(self):
+        with closing(sqlite3.connect(self.db)) as db, db:
+            db.execute("DROP TRIGGER closed_UPDATE")
+        self.assertIn("receiver closure unavailable", self.check_result(2))
+
     def test_receipt_control_and_shared_budget(self):
         write, read = self.rows
         self.assertEqual([write["status"], read["status"]], ["timeout", "ok"])
@@ -160,7 +165,13 @@ class HandoffTests(unittest.TestCase):
         at = datetime.fromisoformat(self.rows[1]["at"])
         future = (at + timedelta(microseconds=1)).isoformat()
         for absent, other, excluded, allowed, reason in (
-            ("revoked_at", "valid_from", future, at.isoformat(), "grant not yet active"),
+            (
+                "revoked_at",
+                "valid_from",
+                future,
+                at.isoformat(),
+                "grant not yet active",
+            ),
             ("valid_from", "revoked_at", at.isoformat(), future, "grant revoked"),
         ):
             for invalid in (False, True):

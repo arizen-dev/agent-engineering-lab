@@ -9,7 +9,7 @@ from pathlib import Path
 from time import perf_counter_ns
 from uuid import uuid4
 
-from receiver import export, initialize, record
+from receiver import export, initialize, record, seal
 
 
 def lookup(path, key, revision):
@@ -77,6 +77,7 @@ def capture(source, directory):
                 "cost": tariff[tool],
             }
             print(json.dumps(row), file=calls, flush=True)
+    seal(path)
     export(directory, path, key, revision, size)
 
 

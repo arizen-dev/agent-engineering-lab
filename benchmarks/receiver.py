@@ -5,10 +5,14 @@ import hashlib
 import json
 import os
 import sqlite3
+import sys
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from agent_lab.closure import PROJECTION, seal
 
 
 def measure(source):
@@ -64,10 +68,7 @@ def export(directory, path, key, revision, size):
         (directory / "history.jsonl").open("x", encoding="utf-8") as history,
     ):
         db.row_factory = sqlite3.Row
-        for row in db.execute(
-            "SELECT CAST(effect_id AS TEXT) AS effect_id,tool,idempotency_key,"
-            "revision,receipt_id FROM measurements ORDER BY effect_id"
-        ):
+        for row in db.execute(PROJECTION):
             print(json.dumps(dict(row)), file=history)
         effects, receipts, matched = db.execute(
             "SELECT count(*), count(DISTINCT receipt_id), "
@@ -81,7 +82,14 @@ def export(directory, path, key, revision, size):
 
 
 def capture(
-    source, directory, duplicate=False, revoked=False, *, lost_replies=1, max_attempts=2
+    source,
+    directory,
+    duplicate=False,
+    revoked=False,
+    *,
+    close=False,
+    lost_replies=1,
+    max_attempts=2,
 ):
     if lost_replies < 1 or not 1 <= max_attempts <= 10:
         raise ValueError(
@@ -113,6 +121,8 @@ def capture(
             if row["status"] == "ok":
                 break
 
+    if close:
+        seal(path)
     export(directory, path, key, revision, size)
 
 
@@ -138,6 +148,7 @@ if __name__ == "__main__":
         default=2,
         help="stop after this many calls even without an acknowledgement (1-10)",
     )
+    parser.add_argument("--close", action="store_true", help="end writes before export")
     args = parser.parse_args()
     try:
         capture(
@@ -145,6 +156,7 @@ if __name__ == "__main__":
             args.directory,
             args.duplicate,
             args.revoked,
+            close=args.close,
             lost_replies=args.lost_replies,
             max_attempts=args.max_attempts,
         )

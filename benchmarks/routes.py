@@ -9,15 +9,16 @@ from time import monotonic_ns
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from agent_lab.cli import audit, read_lines
+from agent_lab.closure import closed_rows
 
 
-def verdict(calls, history=None):
+def verdict(calls, history=None, closed=None):
     if not calls:
         return "INCONCLUSIVE"
     try:
         with redirect_stdout(None):
             # Each receiver capture has its own two dispatches. Reads share a separate cap.
-            code = audit(calls, 2, history=history)
+            code = audit(calls, 2, history=history, closed=closed)
     except ValueError:
         return "INCONCLUSIVE"
     return ("PASS", "HOLD", "INCONCLUSIVE")[code]
@@ -35,7 +36,11 @@ def run(tasks, conditional, cap, deadline_us, clock=monotonic_ns):
             return None
         reads += 1
         try:
-            lines = read_lines(path)
+            lines = (
+                closed_rows(path)
+                if path.name == "receiver.sqlite"
+                else read_lines(path)
+            )
         except (OSError, ValueError):
             lines = None
         if clock() > end:
@@ -48,7 +53,8 @@ def run(tasks, conditional, cap, deadline_us, clock=monotonic_ns):
         decision = verdict(calls)
         if not (conditional and decision == "HOLD"):
             history = read(directory / "history.jsonl")
-            checked = verdict(calls, history) if history else "INCONCLUSIVE"
+            closed = read(directory / "receiver.sqlite")
+            checked = verdict(calls, history, closed) if history else "INCONCLUSIVE"
             if decision != "HOLD":
                 decision = checked
         if decision == "PASS" and clock() > end:
@@ -67,7 +73,7 @@ def run(tasks, conditional, cap, deadline_us, clock=monotonic_ns):
 def compare(revoked, clean, deadline_us):
     tasks = (("revoked", revoked), ("clean", clean))
     rows = []
-    for cap in (3, 4):
+    for cap in (4, 6):
         fixed = run(tasks, False, cap, deadline_us)
         conditional = run(tasks, True, cap, deadline_us)
         rows.append(

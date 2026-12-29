@@ -11,6 +11,8 @@ import unittest
 from contextlib import closing
 from pathlib import Path
 
+from benchmarks import receiver
+
 ROOT = Path(__file__).resolve().parent
 
 
@@ -20,7 +22,7 @@ class HistoryTests(unittest.TestCase):
         self.addCleanup(work.cleanup)
         self.root = Path(work.name)
 
-    def capture(self, *flags, name="run"):
+    def capture(self, *flags, name="run", closed=True):
         run = self.root / name
         source = ROOT / "recovery.py"
         result = subprocess.run(
@@ -31,12 +33,14 @@ class HistoryTests(unittest.TestCase):
                 source,
                 run,
                 *flags,
+                *(["--close"] if closed else []),
             ],
             capture_output=True,
             text=True,
             check=True,
             timeout=10,
         )
+        self.db = run / "receiver.sqlite"
         self.calls = run / "calls.jsonl"
         self.history = run / "history.jsonl"
         self.attempts = [
@@ -60,10 +64,12 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(self.attempts[0]["status"], "timeout")
         self.assertIsNone(self.attempts[0]["receipt_id"])
 
-    def audit(self, code, *extra, history=True):
+    def audit(self, code, *extra, history=True, boundary=True):
         args = ["audit", self.calls, "--budget", "2", *extra]
         if history:
             args.extend(["--history", self.history])
+            if boundary:
+                args.extend(["--receiver", self.db])
         result = subprocess.run(
             [sys.executable, "-ESB", "-m", "agent_lab.cli", *args],
             cwd=ROOT / "src",
@@ -95,9 +101,48 @@ class HistoryTests(unittest.TestCase):
         self.assertIn("distinct effects 2", self.audit(1))
         # A partial export can appear consistent with the very same calls.
         self.save(self.history, self.effects[0])
-        self.assertIn("requires a complete receiver export", self.audit(0))
+        self.assertIn("history differs from closed receiver", self.audit(2))
         self.capture(name="restored")
         self.audit(0)
+
+    def test_old_export_cannot_clear_a_late_write(self):
+        self.capture(closed=False)
+        self.audit(2, boundary=False)
+        self.assertIn("receiver closure unavailable", self.audit(2))
+        effect = self.effects[0]
+        receipt = receiver.record(
+            self.db, ROOT / "recovery.py", effect["idempotency_key"], True, False
+        )
+        self.assertEqual(receipt, effect["receipt_id"])
+        self.audit(2)
+        receiver.seal(self.db)
+        self.assertIn("history differs", self.audit(2))
+        with closing(sqlite3.connect(self.db)) as db:
+            db.row_factory = sqlite3.Row
+            rows = [dict(row) for row in db.execute(receiver.PROJECTION)]
+        self.assertEqual(len(rows), 2)
+        self.save(self.history, *rows)
+        self.audit(1, boundary=False)
+        self.audit(1)
+
+    def test_closed_receiver_rejects_late_mutations(self):
+        self.capture()
+        self.audit(2, boundary=False)
+        with closing(sqlite3.connect(self.db)) as db:
+            for sql in (
+                "INSERT INTO measurements(bytes) VALUES (9)",
+                "UPDATE measurements SET bytes=0",
+                "DELETE FROM measurements",
+            ):
+                with (
+                    self.assertRaisesRegex(sqlite3.IntegrityError, "receiver closed"),
+                    db,
+                ):
+                    db.execute(sql)
+        self.audit(0)
+        self.db.unlink()
+        self.audit(2)
+        self.assertFalse(self.db.exists())
 
     def test_revocation_survives_missing_history(self):
         self.capture("--revoked")
@@ -146,26 +191,32 @@ class HistoryTests(unittest.TestCase):
         self.assertIn("reused across revisions", self.audit(1))
 
     def test_receiver_rows_join_by_operation_not_position(self):
-        self.capture()
+        self.capture(closed=False)
         other = dict(
             self.attempts[0],
             step=2,
             idempotency_key="other",
-            revision=0,
-            required_revision=0,
+            revision="0",
+            required_revision="0",
         )
         self.save(self.calls, self.attempts[0], other)
         effect = self.effects[0]
         second = dict(
             effect,
             idempotency_key="other",
-            revision=0,
+            revision="0",
             effect_id="2",
             receipt_id="second",
         )
+        with closing(sqlite3.connect(self.db)) as db, db:
+            db.execute(
+                "INSERT INTO measurements(tool,idempotency_key,revision,receipt_id) VALUES (:tool,:idempotency_key,:revision,:receipt_id)",
+                second,
+            )
+        receiver.seal(self.db)
         self.save(self.history, second, effect)
         self.audit(0)
-        self.save(self.history, dict(second, revision="0"), effect)
+        self.save(self.history, dict(second, revision=0), effect)
         self.audit(1)
         self.save(self.history, dict(second, effect_id=effect["effect_id"]), effect)
         self.audit(1)

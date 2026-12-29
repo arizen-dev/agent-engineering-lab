@@ -3,6 +3,7 @@
 from datetime import timedelta
 
 from .cli import instant, parse_object, read_lines, reconcile, revision, token
+from .closure import closed_rows
 
 WRITE, LOOKUP = "record-size", "lookup-receipt"
 
@@ -163,7 +164,15 @@ def check_handoff(directory, approval_path, tariff_path):
     if token(key):
         op = WRITE, key
         receipts = {}
-        effects = reconcile(history, {op: (1, rev)}, receipts, {}, holds, gaps)
+        effects = reconcile(
+            history,
+            {op: (1, rev)},
+            receipts,
+            {},
+            holds,
+            gaps,
+            closed_rows(directory / "receiver.sqlite"),
+        )
         for field, expected in (
             ("effect_id", effects.get(op)),
             ("receipt_id", receipts.get(op)),

@@ -11,16 +11,16 @@ Start in the source root on Linux with Python 3.12. Keep one shell open and run 
 ```sh
 export PYTHONPATH="$PWD/src"
 work=$(mktemp -d)
-python3 -ESB benchmarks/receiver.py recovery.py "$work/clean"
+python3 -ESB benchmarks/receiver.py recovery.py "$work/clean" --close
 python3 -B -m agent_lab.cli audit "$work/clean/calls.jsonl" --budget 2
 python3 -B -m agent_lab.cli audit "$work/clean/calls.jsonl" --budget 2 \
-  --history "$work/clean/history.jsonl"
+  --history "$work/clean/history.jsonl" --receiver "$work/clean/receiver.sqlite"
 ```
 
 <details>
 <summary>Compare the two views</summary>
 
-The caller shows two attempts and one receipt. The first outcome is unknown, so the first audit gives `INCONCLUSIVE`. The receiver reports one committed effect for the same operation and file revision. With its complete export the audit gives `PASS`. Both commands inspect records. Neither repeats the action or authorizes another write.
+The caller shows two attempts and one receipt. The first outcome is unknown, so the first audit gives `INCONCLUSIVE`. The receiver reports one committed effect for the same operation and file revision. With a complete export matched to the closed database the audit gives `PASS`. Both commands inspect records. Neither repeats the action or authorizes another write.
 
 </details>
 
@@ -66,16 +66,16 @@ Keep the call pattern. Let the receiver write twice under one receipt. Predict h
 
 ```sh
 twice="$work/twice"
-python3 -ESB benchmarks/receiver.py recovery.py "$twice" --duplicate
+python3 -ESB benchmarks/receiver.py recovery.py "$twice" --duplicate --close
 head -n 1 "$twice/history.jsonl" > "$work/partial.jsonl"
 python3 -B -m agent_lab.cli audit "$twice/calls.jsonl" --budget 2 --history "$work/partial.jsonl"
-python3 -B -m agent_lab.cli audit "$twice/calls.jsonl" --budget 2 --history "$twice/history.jsonl"
+python3 -B -m agent_lab.cli audit "$twice/calls.jsonl" --budget 2 --history "$twice/history.jsonl" --receiver "$twice/receiver.sqlite"
 ```
 
 <details>
 <summary>Reconcile before any retry</summary>
 
-SQLite reports two effects and one receipt. The partial file produces a misleading `PASS`. The complete file gives `HOLD`. Keep the operation blocked. Ask the receiver owner to [compare the committed rows](ARCHITECTURE.md#count-committed-effects) with the export over the full interval. A missing write cannot be detected from the remaining row alone.
+SQLite reports two effects and one receipt. The partial file alone gives `INCONCLUSIVE`. Even a matching row cannot establish that writes have stopped. The complete file gives `HOLD`. Keep the operation blocked. Ask the receiver owner to [compare the committed rows](ARCHITECTURE.md#count-committed-effects) with the export over the full interval. A missing write cannot be detected from the remaining row alone.
 
 </details>
 
@@ -84,10 +84,10 @@ SQLite reports two effects and one receipt. The partial file produces a misleadi
 Withhold the first three replies. The operating budget is two calls. Compare a caller that permits four attempts with one that stops after the first timeout. Both use a receiver that remembers the operation. Does remembering it protect the call budget?
 
 ```sh
-python3 -ESB benchmarks/receiver.py recovery.py "$work/loop" --lost-replies 3 --max-attempts 4
-python3 -B -m agent_lab.cli audit "$work/loop/calls.jsonl" --budget 2 --history "$work/loop/history.jsonl"
-python3 -ESB benchmarks/receiver.py recovery.py "$work/stop" --lost-replies 3 --max-attempts 1
-python3 -B -m agent_lab.cli audit "$work/stop/calls.jsonl" --budget 2 --history "$work/stop/history.jsonl"
+python3 -ESB benchmarks/receiver.py recovery.py "$work/loop" --lost-replies 3 --max-attempts 4 --close
+python3 -B -m agent_lab.cli audit "$work/loop/calls.jsonl" --budget 2 --history "$work/loop/history.jsonl" --receiver "$work/loop/receiver.sqlite"
+python3 -ESB benchmarks/receiver.py recovery.py "$work/stop" --lost-replies 3 --max-attempts 1 --close
+python3 -B -m agent_lab.cli audit "$work/stop/calls.jsonl" --budget 2 --history "$work/stop/history.jsonl" --receiver "$work/stop/receiver.sqlite"
 ```
 
 <details>
@@ -137,17 +137,17 @@ The [handoff rules](ARCHITECTURE.md#handoff-after-a-lost-reply) count only tool 
 
 ### Which evidence should a reviewer read first?
 
-Review two runs, one revoked and one clean. A fixed reviewer reads both files for each run. A conditional reviewer can stop reading a run once its caller log already proves a violation. Under three file reads, which reviewer can settle both decisions?
+Review two runs, one revoked and one clean. A fixed reviewer reads calls, history and the closed database for each run. A conditional reviewer can stop reading a run once its caller log already proves a violation. Under four file reads, which reviewer can settle both decisions?
 
 ```sh
-python3 -ESB benchmarks/receiver.py recovery.py "$work/revoked" --revoked
+python3 -ESB benchmarks/receiver.py recovery.py "$work/revoked" --revoked --close
 python3 -ESB benchmarks/routes.py "$work/revoked" "$work/clean" --deadline-us 1000000
 ```
 
 <details>
 <summary>Compare the shared review budget</summary>
 
-With timely reads both hold the revoked run. At three reads only the conditional reviewer can also clear the clean run. At four, both agree. A missed deadline can leave work unresolved. The comparison exits 0 when it produces the report. Read the individual decisions inside it. Skipping a file sacrifices detail about a held operation.
+With timely reads both hold the revoked run. At four reads only the conditional reviewer can also clear the clean run. At six, both agree. A missed deadline can leave work unresolved. The comparison exits 0 when it produces the report. Read the individual decisions inside it. Skipping a file sacrifices detail about a held operation.
 
 </details>
 

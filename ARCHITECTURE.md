@@ -50,10 +50,10 @@ From the checkout with the CLI installed, use a stable, nonsensitive local file.
 
 ```sh
 OUT=$(mktemp -d)
-python3 -ESB benchmarks/receiver.py recovery.py "$OUT/once"
-python3 -ESB benchmarks/receiver.py recovery.py "$OUT/twice" --duplicate
-agent-lab audit "$OUT/once/calls.jsonl" --budget 2 --history "$OUT/once/history.jsonl"
-agent-lab audit "$OUT/twice/calls.jsonl" --budget 2 --history "$OUT/twice/history.jsonl"
+python3 -ESB benchmarks/receiver.py recovery.py "$OUT/once" --close
+python3 -ESB benchmarks/receiver.py recovery.py "$OUT/twice" --duplicate --close
+agent-lab audit "$OUT/once/calls.jsonl" --budget 2 --history "$OUT/once/history.jsonl" --receiver "$OUT/once/receiver.sqlite"
+agent-lab audit "$OUT/twice/calls.jsonl" --budget 2 --history "$OUT/twice/history.jsonl" --receiver "$OUT/twice/receiver.sqlite"
 ```
 
 <details>
@@ -73,7 +73,7 @@ To isolate authorization, create a third directory with `--revoked`. The produce
 
 ### Bring a receiver export
 
-Add `--history FILE` to any audit above. Supply a separate UTF-8 JSON Lines export (8 MiB maximum) for exactly the operations under review. Export one row per committed effect from the authoritative store, including every retry that wrote again. Use these five fields.
+Add `--history FILE` to any audit above. For a positive receiver verdict also supply `--receiver PATH` from the trusted owner of this run. An open database or JSONL alone leaves closure inconclusive. Supply a separate UTF-8 JSON Lines export (8 MiB maximum) for exactly the operations under review. Export one row per committed effect from the authoritative store, including every retry that wrote again. Use these five fields.
 
 | Field | Meaning |
 |---|---|
@@ -86,7 +86,7 @@ Use nonempty printable strings without surrounding whitespace for aliases and ID
 
 The auditor checks operation coverage and revision agreement regardless of row order. One matching effect can resolve a lost reply even when the caller has no receipt. It cannot identify which attempt committed. Distinct effects for one operation, conflicting receipts or revisions, and a call at or after withdrawal give `HOLD`. A repeated export of the same effect ID leaves the evidence ambiguous. Missing, unmatched or malformed history gives `INCONCLUSIVE` unless a known violation takes priority. Omitting the option keeps the original trace-only checks.
 
-The SQLite writes are real local measurements. Reply loss, duplication and withdrawal are controlled faults. The check assumes a complete, intact receiver export and trusted grant observations. It cannot detect a silently omitted second write, authenticate a source, prove authorization at commit time or grant permission to retry.
+The SQLite writes are real local measurements. Reply loss, duplication and withdrawal are controlled faults. The check compares the export to the [closed receiver](TRADEOFFS.md#when-is-the-receiver-finished). It trusts the database identity and grant observations. It cannot authenticate a source, prove authorization at commit time or grant permission to retry.
 
 ## Handoff after a lost reply
 
@@ -100,7 +100,7 @@ agent-lab handoff "$out" --approval "$out/approval.json" --tariff "$out/tariff.j
 
 The [producer](benchmarks/handoff.py) writes the approval and tariff before dispatch. SQLite commits the measurement, then the producer withholds the reply. A different worker opens the database read-only and looks up the same operation key and file revision. Compare its effect and receipt IDs in the second line of `calls.jsonl` with the independent `history.jsonl`. Check the [SQL counts](#count-committed-effects) in `receiver.sqlite` if the accounts disagree.
 
-The [checker](src/agent_lab/handoff.py) examines those two exports offline. Each tool needs its own approved worker for that key and revision. Dispatch must fall at or after `valid_from` and strictly before `revoked_at` if set. The replacement’s first action must be the lookup after the timeout. A second write holds even if the receiver deduplicated it.
+The [checker](src/agent_lab/handoff.py) examines both exports and the closed receiver.sqlite offline. Each tool needs its own approved worker for that key and revision. Dispatch must fall at or after `valid_from` and strictly before `revoked_at` if set. The replacement’s first action must be the lookup after the timeout. A second write holds even if the receiver deduplicated it.
 
 <details>
 <summary>Check the decision and change the budget</summary>
@@ -111,4 +111,4 @@ One effect and a matching lookup give `CONFIRMED` (0) within the limits. The tim
 
 The two attempts share inclusive limits on calls, integer cost units and elapsed microseconds. The producer records each tool’s `elapsed_ns` with a monotonic clock. The checker adds nanoseconds before rounding the total up to the nearest microsecond for comparison with `max_elapsed_us`. Dropping fractions on each call can hide an overrun. A run with only rounded times needs a fresh capture. Setup and the gap between workers are outside the measured interval.
 
-The checker compares recorded charges with the declared per-tool rates. These are exercise prices and two logical workers in one process. The check relies on trusted policy files, clocks and complete exports. It cannot authenticate identities, enforce a live spending limit or discover an omitted write.
+The checker compares recorded charges with the declared per-tool rates. These are exercise prices and two logical workers in one process. The check relies on trusted policy files, clocks and complete exports. It cannot authenticate identities, enforce a live spending limit or discover a write to a different database.

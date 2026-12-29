@@ -26,8 +26,10 @@ class RouteTests(unittest.TestCase):
         self.revoked = self.root / "revoked"
         self.clean = self.root / "clean"
         with redirect_stdout(None):
-            receiver.capture(ROOT / "recovery.py", self.revoked, revoked=True)
-            receiver.capture(ROOT / "recovery.py", self.clean)
+            receiver.capture(
+                ROOT / "recovery.py", self.revoked, revoked=True, close=True
+            )
+            receiver.capture(ROOT / "recovery.py", self.clean, close=True)
 
     def test_cli_caps_and_intact_inputs(self):
         def snapshot():
@@ -45,15 +47,15 @@ class RouteTests(unittest.TestCase):
             timeout=10,
         )
         self.assertEqual(snapshot(), before)
-        three, four = json.loads(output)
-        self.assertEqual([three["cap"], four["cap"]], [3, 4])
-        self.assertEqual(three["disagreements"], ["clean"])
-        self.assertEqual(four["disagreements"], [])
+        four, six = json.loads(output)
+        self.assertEqual([four["cap"], six["cap"]], [4, 6])
+        self.assertEqual(four["disagreements"], ["clean"])
+        self.assertEqual(six["disagreements"], [])
         for row, route, reads, clean in (
-            (three, "fixed", 3, "INCONCLUSIVE"),
-            (three, "conditional", 3, "PASS"),
-            (four, "fixed", 4, "PASS"),
-            (four, "conditional", 3, "PASS"),
+            (four, "fixed", 4, "INCONCLUSIVE"),
+            (four, "conditional", 4, "PASS"),
+            (six, "fixed", 6, "PASS"),
+            (six, "conditional", 4, "PASS"),
         ):
             result = row[route]
             self.assertEqual(result["decisions"], {"revoked": "HOLD", "clean": clean})
