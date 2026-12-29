@@ -44,7 +44,7 @@ def check_handoff(directory, approval_path, tariff_path):
     elif len(calls) > 2:
         holds["unexpected additional attempt"] = 3
 
-    elapsed = cost = priced = 0
+    elapsed_ns = cost = priced = 0
     start = None
     for step, row in enumerate(calls, 1):
         if type(row.get("step")) is not int:
@@ -52,11 +52,11 @@ def check_handoff(directory, approval_path, tariff_path):
         elif row["step"] != step:
             holds["attempt out of sequence"] = step
         tool = row.get("tool")
-        duration, charged = row.get("elapsed_us"), row.get("cost")
+        duration, charged = row.get("elapsed_ns"), row.get("cost")
         if amount(duration):
-            elapsed += duration
+            elapsed_ns += duration
         else:
-            gaps["missing elapsed_us"] = step
+            gaps["missing elapsed_ns"] = step
         if amount(charged):
             cost += charged
         else:
@@ -76,7 +76,7 @@ def check_handoff(directory, approval_path, tariff_path):
             if amount(charged) and charged != price:
                 holds["charge differs from tariff"] = step
         print(
-            f"step {step} {tool} | elapsed_us={duration if amount(duration) else 'unknown'} "
+            f"step {step} {tool} | elapsed_ns={duration if amount(duration) else 'unknown'} "
             f"cost={charged if amount(charged) else 'unknown'}"
         )
 
@@ -103,8 +103,9 @@ def check_handoff(directory, approval_path, tariff_path):
                 start = at
             elif (
                 start is not None
-                and amount(calls[0].get("elapsed_us"))
-                and (at - start) // timedelta(microseconds=1) < calls[0]["elapsed_us"]
+                and amount(calls[0].get("elapsed_ns"))
+                and (at - start) // timedelta(microseconds=1) * 1000
+                < calls[0]["elapsed_ns"]
             ):
                 holds["lookup before timeout"] = step
             revoked = grant["revoked_at"]
@@ -115,10 +116,11 @@ def check_handoff(directory, approval_path, tariff_path):
         except (ValueError, KeyError):
             gaps["missing grant timing"] = step
 
-    for field, value in (
-        ("calls", len(calls)),
-        ("cost", cost),
-        ("elapsed_us", elapsed),
+    # Round up once, after summing. The limit is a whole number of microseconds.
+    for field, value, source in (
+        ("calls", len(calls), None),
+        ("cost", cost, "cost"),
+        ("elapsed_us", (elapsed_ns + 999) // 1000, "elapsed_ns"),
     ):
         limit = tariff.get("max_" + field)
         if not amount(limit):
@@ -127,7 +129,7 @@ def check_handoff(directory, approval_path, tariff_path):
             holds[f"{field} budget exceeded"] = None
         total = (
             value
-            if field == "calls" or all(amount(r.get(field)) for r in calls)
+            if source is None or all(amount(r.get(source)) for r in calls)
             else "unknown"
         )
         print(f"{field}={total}/{limit if amount(limit) else 'unknown'}")

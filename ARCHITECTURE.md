@@ -107,4 +107,6 @@ One effect and a matching lookup give `CONFIRMED` (0) within the limits. The tim
 
 </details>
 
-The two attempts share inclusive limits on calls, integer cost units and elapsed microseconds. The producer measures each tool with a monotonic clock. The checker sums tool time only, excluding setup and the gap between workers. The checker compares recorded charges with the declared per-tool rates. These are exercise prices and two logical workers in one process. The check relies on trusted policy files, clocks and complete exports. It cannot authenticate identities, enforce a live spending limit or discover an omitted write.
+The two attempts share inclusive limits on calls, integer cost units and elapsed microseconds. The producer records each tool’s `elapsed_ns` with a monotonic clock. The checker adds nanoseconds before rounding the total up to the nearest microsecond for comparison with `max_elapsed_us`. Dropping fractions on each call can hide an overrun. A run with only rounded times needs a fresh capture. Setup and the gap between workers are outside the measured interval.
+
+The checker compares recorded charges with the declared per-tool rates. These are exercise prices and two logical workers in one process. The check relies on trusted policy files, clocks and complete exports. It cannot authenticate identities, enforce a live spending limit or discover an omitted write.

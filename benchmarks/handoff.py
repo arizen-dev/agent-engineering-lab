@@ -63,7 +63,7 @@ def capture(source, directory):
             else:
                 effect, receipt = lookup(path, key, revision)
                 status = "ok" if effect else "unknown"
-            elapsed = (perf_counter_ns() - start) // 1000
+            elapsed = perf_counter_ns() - start
             row = {
                 **scope,
                 "step": step,
@@ -73,7 +73,7 @@ def capture(source, directory):
                 "status": status,
                 "effect_id": effect,
                 "receipt_id": receipt,
-                "elapsed_us": elapsed,
+                "elapsed_ns": elapsed,
                 "cost": tariff[tool],
             }
             print(json.dumps(row), file=calls, flush=True)

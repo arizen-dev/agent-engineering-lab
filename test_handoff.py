@@ -97,7 +97,7 @@ class HandoffTests(unittest.TestCase):
                 )
             ],
         )
-        elapsed = sum(row["elapsed_us"] for row in self.rows)
+        elapsed = (sum(row["elapsed_ns"] for row in self.rows) + 999) // 1000
         self.assertGreater(elapsed, 0)
         self.prices["max_elapsed_us"] = elapsed
         self.tariff.write_text(json.dumps(self.prices))
@@ -111,6 +111,22 @@ class HandoffTests(unittest.TestCase):
             self.assertIn("budget exceeded", self.check_result(1))
         self.tariff.write_text(json.dumps(self.prices))
         self.check_result(0)
+
+    def test_submicrosecond_cost_of_the_last_lookup(self):
+        used = sum(row["elapsed_ns"] for row in self.rows)
+        limit_us = (used + 999) // 1000
+        self.prices["max_elapsed_us"] = limit_us
+        self.tariff.write_text(json.dumps(self.prices))
+        self.rows[1]["elapsed_ns"] += limit_us * 1000 - used
+        self.save_calls()
+        self.check_result(0)
+        self.rows[1]["elapsed_ns"] += 1
+        self.save_calls()
+        self.assertIn("elapsed_us budget exceeded", self.check_result(1))
+        # A rounded observation cannot establish this boundary.
+        self.rows[1]["elapsed_us"] = self.rows[1].pop("elapsed_ns") // 1000
+        self.save_calls()
+        self.assertIn("missing elapsed_ns", self.check_result(2))
 
     def test_wrong_grant_and_role(self):
         for field in ("revision", "idempotency_key"):
