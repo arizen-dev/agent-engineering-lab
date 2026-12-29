@@ -1,9 +1,11 @@
 """Render only audit findings and local aliases. Never embed raw trace payloads."""
 
 import os
+import tempfile
 from base64 import b64encode
 from hashlib import sha256
 from html import escape
+from pathlib import Path
 
 from .wire import label
 
@@ -108,7 +110,13 @@ class Replay:
 <main>{"".join(cards)}</main>
 <footer>Open any step to inspect the audit. Matching operation numbers link retries within this report.
 A tool result does not establish a committed effect. No action is executed or authorized here.</footer></html>"""
-        with open(
-            path, "xb", opener=lambda name, flags: os.open(name, flags, 0o600)
-        ) as stream:
-            stream.write(page.encode())
+        # Link only after close succeeds. An existing name always wins.
+        with tempfile.TemporaryDirectory(
+            dir=Path(path).parent, prefix=".report-"
+        ) as work:
+            staged = os.path.join(work, "data")
+            with open(
+                staged, "xb", opener=lambda name, flags: os.open(name, flags, 0o600)
+            ) as stream:
+                stream.write(page.encode())
+            os.link(staged, path)

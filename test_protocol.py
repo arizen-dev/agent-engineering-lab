@@ -1,6 +1,7 @@
 """Read the actual CLI output, including incomplete and conflicting observations."""
 
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -58,8 +59,9 @@ class ProtocolTest(unittest.TestCase):
                 page.write_bytes(b"existing\x00report")
             if html:
                 args.extend(["--html", str(page)])
+            limit = ["prlimit", "--fsize=512", "--"] if html == "capped" else []
             proc = subprocess.run(
-                [sys.executable, "-B", "-m", "agent_lab.cli", *args],
+                [*limit, sys.executable, "-B", "-m", "agent_lab.cli", *args],
                 capture_output=True,
                 check=False,
                 text=True,
@@ -70,6 +72,9 @@ class ProtocolTest(unittest.TestCase):
             if html == "occupied":
                 self.assertEqual(page.read_bytes(), b"existing\x00report")
                 self.assertIn("HTML write failed", proc.stdout)
+            elif html == "capped":
+                self.assertFalse(page.exists())
+                self.assertIn("HTML write failed", proc.stdout)
             elif html:
                 self.page = page.read_text()
                 self.assertIn(("PASS", "HOLD", "INCONCLUSIVE")[code], self.page)
@@ -77,6 +82,10 @@ class ProtocolTest(unittest.TestCase):
                 for marker in ("never-print-this", "<script", "onerror=", "PRIVATE"):
                     self.assertNotIn(marker, self.page)
             return proc.stdout
+
+    @unittest.skipUnless(shutil.which("prlimit"), "requires prlimit")
+    def test_interrupted_report(self):
+        self.run_trace([request(1), reply(1)], [fact(1)], 2, html="capped")
 
     def test_occupied_report_keeps_known_violation(self):
         rows = [request(1), reply(1)]
