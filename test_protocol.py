@@ -54,6 +54,8 @@ class ProtocolTest(unittest.TestCase):
                 args.extend(["--evidence", str(Path(work) / "records")])
                 save(args[-1], facts)
             page = Path(work) / "report.html"
+            if html == "occupied":
+                page.write_bytes(b"existing\x00report")
             if html:
                 args.extend(["--html", str(page)])
             proc = subprocess.run(
@@ -66,13 +68,24 @@ class ProtocolTest(unittest.TestCase):
             self.assertEqual(proc.returncode, code, proc.stdout + proc.stderr)
             self.assertEqual(proc.stderr, "")
             self.assertNotIn("never-print-this", proc.stdout)
-            if html:
+            if html == "occupied":
+                self.assertEqual(page.read_bytes(), b"existing\x00report")
+                self.assertIn("HTML write failed", proc.stdout)
+            elif html:
                 self.page = page.read_text()
                 self.assertIn(("PASS", "HOLD", "INCONCLUSIVE")[code], self.page)
                 self.assertEqual(page.stat().st_mode & 0o077, 0)
                 for marker in ("never-print-this", "<script", "onerror=", "PRIVATE"):
                     self.assertNotIn(marker, self.page)
             return proc.stdout
+
+    def test_occupied_report_keeps_known_violation(self):
+        rows = [request(1), reply(1)]
+        for budget, code in ((0, 1), (1, 2)):
+            out = self.run_trace(rows, [fact(1)], code, budget=budget, html="occupied")
+            self.assertEqual(out.splitlines()[-1], ("HOLD", "INCONCLUSIVE")[code - 1])
+            if code == 1:
+                self.assertIn("tool budget exceeded", out)
 
     def test_out_of_order_typed_ids(self):
         rows = [request(1), request("1"), reply("1"), reply(1)]

@@ -196,7 +196,12 @@ def audit(
         )
     status = 1 if holds else 2 if unknown else 0
     if replay:
-        replay.write(html, status, budget, protocol, history is not None)
+        try:
+            replay.write(html, status, budget, protocol, history is not None)
+        except OSError:
+            print("HTML write failed | choose a new writable file")
+            if status == 0:
+                status = 2
     print(
         f"Calls {attempts}/{budget} | receipted operations {len(receipts)} | distinct receipts {len(owners)}"
     )
@@ -293,8 +298,6 @@ def main():
             closed_rows(args.receiver),
             args.html,
         )
-    except FileExistsError:
-        print("INCONCLUSIVE | choose a new HTML file")
     except (OSError, UnicodeError):
         print("INCONCLUSIVE | check trace access and UTF-8 encoding")
     except ValueError as exc:
