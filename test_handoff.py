@@ -67,6 +67,8 @@ class HandoffTests(unittest.TestCase):
             ("CONFIRMED", "HOLD", "INCONCLUSIVE")[expected],
         )
         self.assertNotIn(self.rows[0]["idempotency_key"], result.stdout)
+        if expected == 0:
+            self.assertIn("requires a complete receiver export", result.stdout)
         return result.stdout
 
     def save_calls(self):

@@ -93,6 +93,9 @@ class HistoryTests(unittest.TestCase):
         self.capture("--duplicate", name="duplicate")
         self.assertEqual(len({r["receipt_id"] for r in self.effects}), 1)
         self.assertIn("distinct effects 2", self.audit(1))
+        # A partial export can appear consistent with the very same calls.
+        self.save(self.history, self.effects[0])
+        self.assertIn("requires a complete receiver export", self.audit(0))
         self.capture(name="restored")
         self.audit(0)
 

@@ -119,6 +119,9 @@ def reconcile(lines, operations, receipts, owners, holds, unknown):
     print(
         f"Receiver operations {len(effects)}/{len(operations)} | distinct effects {len(seen)}"
     )
+    print(
+        "History check requires a complete receiver export. Omitted writes are invisible."
+    )
     return effects
 
 
