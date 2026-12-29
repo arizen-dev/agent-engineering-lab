@@ -62,20 +62,21 @@ The first check sees three MCP requests and three replies but lacks the applicat
 
 ### A receipt can hide a second write
 
-Keep the call pattern. Let the receiver write twice under one receipt. Predict how a **shortened** export changes the verdict. The first command preserves the full database and reports its row count.
+Two writes share one receipt. Start with a **shortened** export. What can you conclude when you add the closed receiver? What changes when you then supply the full export? Read the reason with each verdict.
 
 ```sh
 twice="$work/twice"
 python3 -ESB benchmarks/receiver.py recovery.py "$twice" --duplicate --close
 head -n 1 "$twice/history.jsonl" > "$work/partial.jsonl"
 python3 -B -m agent_lab.cli audit "$twice/calls.jsonl" --budget 2 --history "$work/partial.jsonl"
+python3 -B -m agent_lab.cli audit "$twice/calls.jsonl" --budget 2 --history "$work/partial.jsonl" --receiver "$twice/receiver.sqlite"
 python3 -B -m agent_lab.cli audit "$twice/calls.jsonl" --budget 2 --history "$twice/history.jsonl" --receiver "$twice/receiver.sqlite"
 ```
 
 <details>
 <summary>Reconcile before any retry</summary>
 
-SQLite reports two effects and one receipt. The partial file alone gives `INCONCLUSIVE`. Even a matching row cannot establish that writes have stopped. The complete file gives `HOLD`. Keep the operation blocked. Ask the receiver owner to [compare the committed rows](ARCHITECTURE.md#count-committed-effects) with the export over the full interval. A missing write cannot be detected from the remaining row alone.
+The first two checks return `INCONCLUSIVE` for different reasons. With the partial file alone, the auditor cannot verify that writes have stopped. With the closed receiver, it can see that the export differs. Ask the owner for a fresh export and [compare the committed rows](ARCHITECTURE.md#count-committed-effects). The full export shows two effects for one operation, so the verdict is `HOLD`. Keep retries blocked.
 
 </details>
 
