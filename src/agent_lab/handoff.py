@@ -99,18 +99,27 @@ def check_handoff(directory, approval_path, tariff_path):
             holds["wrong worker"] = step
         try:
             at = instant(row.get("at"))
-            if step == 1:
-                start = at
-            elif (
-                start is not None
-                and amount(calls[0].get("elapsed_ns"))
-                and (at - start) // timedelta(microseconds=1) * 1000
-                < calls[0]["elapsed_ns"]
-            ):
-                holds["lookup before timeout"] = step
+        except ValueError:
+            gaps["missing grant timing"] = step
+            continue
+        if step == 1:
+            start = at
+        elif (
+            start is not None
+            and amount(calls[0].get("elapsed_ns"))
+            and (at - start) // timedelta(microseconds=1) * 1000
+            < calls[0]["elapsed_ns"]
+        ):
+            holds["lookup before timeout"] = step
+
+        # Either boundary can exclude this call even if the other is unknown.
+        try:
             revoked = grant["revoked_at"]
             if revoked is not None and at >= instant(revoked):
                 holds["grant revoked"] = step
+        except (ValueError, KeyError):
+            gaps["missing grant timing"] = step
+        try:
             if at < instant(grant["valid_from"]):
                 holds["grant not yet active"] = step
         except (ValueError, KeyError):

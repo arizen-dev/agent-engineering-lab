@@ -155,6 +155,30 @@ class HandoffTests(unittest.TestCase):
         self.approval.write_text(json.dumps(self.grants))
         self.assertIn("grant revoked", self.check_result(1))
 
+    def test_each_grant_boundary_survives_a_gap_in_the_other(self):
+        grant = self.grants["lookup-receipt"]
+        at = datetime.fromisoformat(self.rows[1]["at"])
+        future = (at + timedelta(microseconds=1)).isoformat()
+        for absent, other, excluded, allowed, reason in (
+            ("revoked_at", "valid_from", future, at.isoformat(), "grant not yet active"),
+            ("valid_from", "revoked_at", at.isoformat(), future, "grant revoked"),
+        ):
+            for invalid in (False, True):
+                grant.pop(absent, None)
+                if invalid:
+                    grant[absent] = "unknown"
+                for value, code in ((excluded, 1), (allowed, 2)):
+                    with self.subTest(bound=absent, invalid=invalid, value=value):
+                        grant[other] = value
+                        self.approval.write_text(json.dumps(self.grants))
+                        report = self.check_result(code)
+                        self.assertIn("missing grant timing", report)
+                        if code == 1:
+                            self.assertIn(reason, report)
+        grant.update(valid_from=at.isoformat(), revoked_at=None)
+        self.approval.write_text(json.dumps(self.grants))
+        self.check_result(0)
+
     def test_no_replay_or_early_takeover(self):
         at = self.rows[1]["at"]
         self.rows[1]["at"] = self.rows[0]["at"]
