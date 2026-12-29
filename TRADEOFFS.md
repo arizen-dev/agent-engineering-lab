@@ -1,6 +1,14 @@
 # When an agent trace is enough
 
+## When NOT to use this
+
 Use an ordinary count of dispatched requests to check a single tool budget on one complete connection. Keep a plain receipt query if the receiver already reports the action, its authorization revision and every effect. The offline audit earns its cost when those facts are split across a transport export and the application log.
+
+## What an extra read buys
+
+The [two-run comparison](LEARN.md#which-evidence-should-a-reviewer-read-first) uses caller and receiver files in that order. Both reviewers see the revoked run first. With timely reads, each finds the same violation. Only the conditional reviewer leaves enough of a three-read allowance to inspect the clean run’s receiver. Given four reads, both can settle both runs. Prefer the fixed route when the held operation also needs a full investigation.
+
+The [comparison](benchmarks/routes.py) charges one read per file attempt. It discards late results, stops starting reads at the deadline and retains observed violations. A synchronous read may finish late. The local timing includes file reads and audit work. It excludes capture and makes no estimate of remote latency.
 
 ## When to stop
 
@@ -24,7 +32,7 @@ The server reads file sizes in sequence. It counted each observation in memory. 
 
 | One Linux run, Python 3.12.13 | Calls and replies matched | Seconds | Peak RSS (KiB) |
 | --- | ---: | ---: | ---: |
-| Plain serial count and unique ID check | 10,000 / 10,000 | 0.1622 | 33,924 |
-| Audit with time, revision and receipt checks | 10,000 / 10,000 | 0.3036 | 36,744 |
+| Plain serial count and unique ID check | 10,000 / 10,000 | 0.1422 | 34,320 |
+| Audit with time, revision and receipt checks | 10,000 / 10,000 | 0.3321 | 36,680 |
 
-Generation took 9.7082 seconds for repeated reads across 15 files. It produced 20,000 protocol messages and 10,000 application records. Both [comparison arms](benchmarks/measure.py) ran in fresh processes, read both files and returned zero with no errors. Timing excludes interpreter startup and generation. RSS includes the Python process. The plain control assumes one ordered response per request. It suffices to count this complete serial capture. Neither timing estimates production latency or the cost of a failed remote write.
+Generation took 9.7821 seconds for repeated reads across 16 files. It produced 20,000 protocol messages and 10,000 application records. Both [comparison arms](benchmarks/measure.py) ran in fresh processes, read both files and returned zero with no errors. Timing excludes interpreter startup and generation. RSS includes the Python process. The plain control assumes one ordered response per request. It suffices to count this complete serial capture. Neither timing estimates production latency or the cost of a failed remote write.

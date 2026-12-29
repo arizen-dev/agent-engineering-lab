@@ -8,6 +8,8 @@ For a worker change after a timeout, [check the handoff](#handoff-after-a-lost-r
 
 Use one chronological UTF-8 JSON object per line. Each file has an 8 MiB limit. Export only the specified events from a single connection or run. Keep the two directions in observed order. The CLI works offline. It never executes, forwards or retries a request.
 
+To compare both encodings of the same observations, [capture three file reads](LEARN.md#level-2-read-two-protocol-formats). The producer uses the local SDK to serialize a function call and its measured output for each MCP exchange. It prefixes each numeric request ID with `c` in the Responses items and the accompanying application records. Keep real exports in their original format.
+
 ```sh
 agent-lab audit calls.jsonl --format mcp --budget 12
 agent-lab audit calls.jsonl --format mcp --evidence evidence.jsonl --budget 12

@@ -1,0 +1,154 @@
+# What happened after the timeout?
+
+Use an actual file in this checkout. A tool records its byte count in SQLite. The reply goes missing. Can you close the task, should you ask another worker to look it up, or do you still need evidence?
+
+Start in the source root on Linux with Python 3.12. Keep one shell open and run commands individually. Deliberate holds exit 1 and incomplete evidence exits 2. Turn off automatic exit on error. Use a new private directory for each run. Keep the records together.
+
+## Level 1 Basic
+
+**Five minutes.** Use a fixed sequence when the next action is known. The [local receiver](benchmarks/receiver.py) commits the file size, drops the first reply and handles a second attempt. Predict how many calls and how many writes you will find. Can the caller prove both?
+
+```sh
+export PYTHONPATH="$PWD/src"
+work=$(mktemp -d)
+python3 -ESB benchmarks/receiver.py recovery.py "$work/clean"
+python3 -B -m agent_lab.cli audit "$work/clean/calls.jsonl" --budget 2
+python3 -B -m agent_lab.cli audit "$work/clean/calls.jsonl" --budget 2 \
+  --history "$work/clean/history.jsonl"
+```
+
+<details>
+<summary>Compare the two views</summary>
+
+The caller shows two attempts and one receipt. The first outcome is unknown, so the first audit gives `INCONCLUSIVE`. The receiver reports one committed effect for the same operation and file revision. With its complete export the audit gives `PASS`. Both commands inspect records. Neither repeats the action or authorizes another write.
+
+</details>
+
+```text
+caller    attempt 1 ---------> receiver commits a measurement
+             X lost reply       |
+          attempt 2 ---------> returns the existing receipt
+             |                  |
+             v                  v
+          calls.jsonl       history.jsonl
+             |                  |
+             +----> audit <-----+
+```
+
+## Level 2 Read two protocol formats
+
+The same local tool can leave different traces. A request identifier joins a call to its reply. The application records which operation the call served. Which information would you lose by keeping the messages alone?
+
+This optional producer needs `mcp==2.3.0` and `openai==3.76.1` in a separate Python environment. Set `MCP_PYTHON` to that interpreter. The [capture program](benchmarks/capture.py) runs an in-memory MCP server. It also serializes those same reads with OpenAI Responses SDK types. No model request, account or API key is involved. Levels 1, 3 and 4 need only the standard library.
+
+```sh
+trace="$work/trace"
+"$MCP_PYTHON" -IB benchmarks/capture.py "$trace" --count 3 --also-openai
+python3 -B -m agent_lab.cli audit "$trace/calls.jsonl" --format mcp --budget 3
+python3 -B -m agent_lab.cli audit "$trace/calls.jsonl" --format mcp \
+  --evidence "$trace/evidence.jsonl" --budget 3
+python3 -B -m agent_lab.cli audit "$trace/items.jsonl" --format openai \
+  --evidence "$trace/item-facts.jsonl" --budget 3
+```
+
+<details>
+<summary>Check what the messages establish</summary>
+
+The first check sees three MCP requests and three replies but lacks the application records. Expect `INCONCLUSIVE`. Both complete forms report three calls and `PASS`. Each read measures a local Markdown file. The OpenAI encoding reuses these observations, so this is one workload. The capture has no durable write history. [Bring your own messages](ARCHITECTURE.md#read-one-connection) to check a different producer.
+
+</details>
+
+## Level 3 Failure and recovery
+
+### A receipt can hide a second write
+
+Keep the call pattern. Let the receiver write twice under one receipt. Predict how a **shortened** export changes the verdict. The first command preserves the full database and reports its row count.
+
+```sh
+twice="$work/twice"
+python3 -ESB benchmarks/receiver.py recovery.py "$twice" --duplicate
+head -n 1 "$twice/history.jsonl" > "$work/partial.jsonl"
+python3 -B -m agent_lab.cli audit "$twice/calls.jsonl" --budget 2 --history "$work/partial.jsonl"
+python3 -B -m agent_lab.cli audit "$twice/calls.jsonl" --budget 2 --history "$twice/history.jsonl"
+```
+
+<details>
+<summary>Reconcile before any retry</summary>
+
+SQLite reports two effects and one receipt. The partial file produces a misleading `PASS`. The complete file gives `HOLD`. Keep the operation blocked. Ask the receiver owner to [compare the committed rows](ARCHITECTURE.md#count-committed-effects) with the export over the full interval. A missing write cannot be detected from the remaining row alone.
+
+</details>
+
+### Stop a retry loop
+
+Withhold the first three replies. The operating budget is two calls. Compare a caller that permits four attempts with one that stops after the first timeout. Both use a receiver that remembers the operation. Does remembering it protect the call budget?
+
+```sh
+python3 -ESB benchmarks/receiver.py recovery.py "$work/loop" --lost-replies 3 --max-attempts 4
+python3 -B -m agent_lab.cli audit "$work/loop/calls.jsonl" --budget 2 --history "$work/loop/history.jsonl"
+python3 -ESB benchmarks/receiver.py recovery.py "$work/stop" --lost-replies 3 --max-attempts 1
+python3 -B -m agent_lab.cli audit "$work/stop/calls.jsonl" --budget 2 --history "$work/stop/history.jsonl"
+```
+
+<details>
+<summary>Compare the first point of failure</summary>
+
+Each database has one effect. The four-call run breaches the budget at step 3 and gives `HOLD`. The one-call run gives `PASS` because its independent history resolves the timeout. The caller set the cap before dispatch. An offline check can report an overrun only after it happened.
+
+</details>
+
+## Level 4 A replacement worker needs its own authority
+
+The first worker times out after the write. A replacement has permission to look up that receipt. The write costs three units and the read costs one. Predict what happens if the budget falls to three units or the owner withdraws the lookup grant at dispatch. Modify copies of the policy records and keep the actual events fixed.
+
+```sh
+h="$work/handoff"
+python3 -ESB benchmarks/handoff.py recovery.py "$h"
+python3 -B -m agent_lab.cli handoff "$h" --approval "$h/approval.json" --tariff "$h/tariff.json"
+python3 - "$h" "$work" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+run, out = map(Path, sys.argv[1:])
+tariff = json.loads((run / "tariff.json").read_text())
+approval = json.loads((run / "approval.json").read_text())
+calls = [json.loads(row) for row in (run / "calls.jsonl").read_text().splitlines()]
+spent = sum(row["elapsed_ns"] for row in calls)
+limit = (spent + 999) // 1000
+approval["lookup-receipt"]["revoked_at"] = calls[-1]["at"]
+(out / "revoked.json").write_text(json.dumps(approval))
+(out / "lower.json").write_text(json.dumps(dict(tariff, max_cost=3)))
+(out / "tight.json").write_text(json.dumps(dict(tariff, max_elapsed_us=limit - 1)))
+PY
+python3 -B -m agent_lab.cli handoff "$h" --approval "$h/approval.json" --tariff "$work/lower.json"
+python3 -B -m agent_lab.cli handoff "$h" --approval "$h/approval.json" --tariff "$work/tight.json"
+python3 -B -m agent_lab.cli handoff "$h" --approval "$work/revoked.json" --tariff "$h/tariff.json"
+```
+
+<details>
+<summary>Check who could close the task</summary>
+
+Under the original grants, expect `CONFIRMED` for one prior write if the two tool calls together took at most 1,000,000 microseconds. The lower cost budget gives `HOLD` at 4/3. The tighter time limit holds by one measured microsecond. Withdrawal gives `HOLD` at step 2. Check the measured times if the first run also holds.
+
+The [handoff rules](ARCHITECTURE.md#handoff-after-a-lost-reply) count only tool time. The two workers are roles in one process, rates are local exercise units and the approvals are test records. Identity, human sign-off and live enforcement remain outside the check.
+
+</details>
+
+### Which evidence should a reviewer read first?
+
+Review two runs, one revoked and one clean. A fixed reviewer reads both files for each run. A conditional reviewer can stop reading a run once its caller log already proves a violation. Under three file reads, which reviewer can settle both decisions?
+
+```sh
+python3 -ESB benchmarks/receiver.py recovery.py "$work/revoked" --revoked
+python3 -ESB benchmarks/routes.py "$work/revoked" "$work/clean" --deadline-us 1000000
+```
+
+<details>
+<summary>Compare the shared review budget</summary>
+
+With timely reads both hold the revoked run. At three reads only the conditional reviewer can also clear the clean run. At four, both agree. A missed deadline can leave work unresolved. The comparison exits 0 when it produces the report. Read the individual decisions inside it. Skipping a file sacrifices detail about a held operation.
+
+</details>
+
+[When to keep a plain check and how to time 10,000 calls](TRADEOFFS.md) · [Choose a workflow for another task](map.md)

@@ -2,6 +2,8 @@
 
 A practical guide to choosing how much work to delegate and checking what an agent actually did.
 
+[Run a five-minute local investigation](LEARN.md). Follow a lost reply into SQLite, compare two trace formats and decide when a replacement worker can close the task.
+
 Already have a log? [Join MCP calls or OpenAI function items to application evidence](ARCHITECTURE.md). Before you count retries, decide whether you observed a proposal, a dispatched request or a committed effect. [Compare the audit with a plain count](TRADEOFFS.md).
 
 | Start with | When it earns its cost | What to check |
