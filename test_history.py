@@ -105,6 +105,18 @@ class HistoryTests(unittest.TestCase):
         self.history.unlink()
         self.assertIn("history unavailable", self.audit(1))
 
+    def test_loop_spends_attempts_even_when_the_receiver_deduplicates(self):
+        self.capture("--lost-replies", "3", "--max-attempts", "4")
+        self.assertEqual(
+            [row["status"] for row in self.attempts],
+            ["timeout", "timeout", "timeout", "ok"],
+        )
+        self.assertIn("step 3 | tool budget exceeded", self.audit(1))
+        self.capture("--lost-replies", "3", "--max-attempts", "1", name="stopped")
+        self.assertEqual(len(self.attempts), 1)
+        self.audit(2, history=False)
+        self.assertIn("distinct effects 1", self.audit(0))
+
     def test_empty_missing_or_ambiguous_is_not_confirmation(self):
         self.capture()
         effect = self.effects[0]

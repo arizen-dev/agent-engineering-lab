@@ -80,10 +80,18 @@ def export(directory, path, key, revision, size):
         )
 
 
-def capture(source, directory, duplicate=False, revoked=False):
+def capture(
+    source, directory, duplicate=False, revoked=False, *, lost_replies=1, max_attempts=2
+):
+    if lost_replies < 1 or not 1 <= max_attempts <= 10:
+        raise ValueError(
+            "use at least one lost reply and a local cap of 1 to 10 attempts"
+        )
+    if (duplicate or revoked) and (lost_replies, max_attempts) != (1, 2):
+        raise ValueError("run duplicate and withdrawal controls with the default retry")
     path, key, revision, size = initialize(source, directory)
     with (directory / "calls.jsonl").open("x", encoding="utf-8") as calls:
-        for step in (1, 2):
+        for step in range(1, max_attempts + 1):
             at = datetime.now(UTC).isoformat()
             row = {
                 "step": step,
@@ -95,11 +103,15 @@ def capture(source, directory, duplicate=False, revoked=False):
                 "required_revision": revision,
             }
             try:
-                row["receipt_id"] = record(path, source, key, duplicate, step == 1)
+                row["receipt_id"] = record(
+                    path, source, key, duplicate, step <= lost_replies
+                )
                 row["status"] = "ok"
             except TimeoutError:
                 row.update(status="timeout", receipt_id=None)
             print(json.dumps(row), file=calls)
+            if row["status"] == "ok":
+                break
 
     export(directory, path, key, revision, size)
 
@@ -114,8 +126,27 @@ if __name__ == "__main__":
     parser.add_argument(
         "--revoked", action="store_true", help="withdraw the grant at the retry"
     )
+    parser.add_argument(
+        "--lost-replies",
+        type=int,
+        default=1,
+        help="first replies to withhold after commit",
+    )
+    parser.add_argument(
+        "--max-attempts",
+        type=int,
+        default=2,
+        help="stop after this many calls even without an acknowledgement (1-10)",
+    )
     args = parser.parse_args()
     try:
-        capture(args.source, args.directory, args.duplicate, args.revoked)
+        capture(
+            args.source,
+            args.directory,
+            args.duplicate,
+            args.revoked,
+            lost_replies=args.lost_replies,
+            max_attempts=args.max_attempts,
+        )
     except (OSError, ValueError, sqlite3.Error) as error:
         parser.error(str(error))
