@@ -49,6 +49,33 @@ class Trajectory(unittest.TestCase):
         self.assertNotIn("private-op", r.stdout)
         return r.stdout
 
+    def test_jsonl_boundaries(self):
+        examples = Path(__file__).parent / "examples"
+        turns = [
+            json.loads(row)
+            for row in (examples / "before.jsonl").read_bytes().splitlines()
+        ]
+        turns[0]["calls"][0]["arguments"]["sku"] = "a\u2028b"
+        baseline = self.root / "escaped.jsonl"
+        baseline.write_bytes("\n".join(map(json.dumps, turns)).encode())
+        literal = baseline.read_bytes().replace(b"\\u2028", "\u2028".encode())
+        self.assertNotEqual(literal, baseline.read_bytes())
+        cmd = [sys.executable, "-B", "-m", "agent_lab.cli", "trajectory"]
+        cmd.extend([baseline, "-", "--policy", examples / "policy.json"])
+        for data, code in (
+            (literal, 0),
+            (literal.replace(b"\n", b"\r\n") + b"\r\n", 0),
+            (literal.replace(b"\n", "\u2028".encode()), 2),
+            (literal + b"\n\n", 2),
+        ):
+            with self.subTest(length=len(data), expected=code):
+                result = subprocess.run(
+                    cmd, check=False, input=data, capture_output=True, timeout=10
+                )
+                self.assertEqual((result.returncode, result.stderr), (code, b""))
+                if code == 0:
+                    self.assertEqual(result.stdout.count(b"unchanged"), len(turns))
+
     def test_exact_limits_and_changed_turn(self):
         a = self.check(0, self.base)
         self.assertIn("Turn 2 · unchanged", a)

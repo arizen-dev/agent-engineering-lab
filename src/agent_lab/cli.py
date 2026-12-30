@@ -221,7 +221,8 @@ def read_lines(path):
             raw = stream.read(LIMIT + 1)
     if len(raw) > LIMIT:
         raise ValueError("input exceeds 8 MiB")
-    return raw.decode("utf-8").splitlines()
+    # Split bytes first. A Unicode line separator can be part of a JSON string.
+    return [line.decode("utf-8") for line in raw.splitlines()]
 
 
 def main():
