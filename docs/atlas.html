@@ -170,7 +170,7 @@ python3 -B -m agent_lab.cli audit "$work/clean/calls.jsonl" --budget 2 --history
 <footer>Run commands in a Linux checkout with Python 3.12. The page itself works offline.</footer>
 <script>
 const $=id=>document.getElementById(id), form=$('filters'), role=$('role'), kind=$('kind'), q=$('query');
-const items=[...document.querySelectorAll('li')].map(li=>({li,a:li.querySelector('a'),card:li.querySelector('article')}));
+const items=[...document.querySelectorAll('#tree>details>ul>li')].map(li=>({li,a:li.querySelector('a'),card:li.querySelector('article')}));
 const groups=[...document.querySelectorAll('#tree>details')], wide=matchMedia('(min-width:800px)');
 let current, printed;
 function arrange(){
@@ -195,7 +195,7 @@ function filter(sync=false){
     li.hidden=!hit||!card.dataset.roles.includes(role.value);
     if(!li.hidden){n++;first=first||card}
   }
-  for(const group of groups){group.hidden=!group.querySelector('li:not([hidden])');group.open=true}
+  for(const group of groups){group.hidden=!group.querySelector(':scope>ul>li:not([hidden])');group.open=true}
   if(!items.some(x=>x.card===current&&!x.li.hidden))current=first;
   if(sync){
     const hash=current?'#'+current.id:'';

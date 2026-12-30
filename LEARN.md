@@ -35,6 +35,18 @@ caller    attempt 1 ---------> receiver commits a measurement
              +----> audit <-----+
 ```
 
+### Does one recorded effect settle the count?
+
+Run the same example in a separate directory, this time without `--close`. Compare the receiver checks before deciding whether to close the incident.
+
+```sh
+python3 -B benchmarks/receiver.py recovery.py "$work/open"
+python3 -B -m agent_lab.cli audit "$work/open/calls.jsonl" --budget 2 \
+  --history "$work/open/history.jsonl" --receiver "$work/open/receiver.sqlite"
+```
+
+Both receivers show one effect. The open receiver can still accept writes, so its audit returns `INCONCLUSIVE` (2). The closed receiver in `$work/clean` returns `PASS` (0) because the complete history matches the final records. For a live incident, get that evidence from the original receiver before deciding whether to retry.
+
 ## Level 2 Read two protocol formats
 
 The same local tool can leave different traces. A request identifier joins a call to its reply. The application records which operation the call served. Which information would you lose by keeping the messages alone?
@@ -162,8 +174,8 @@ From the source root, use a fresh directory. The first command needs only Python
 
 ```sh
 lab=$(mktemp -d)
-python3 -ESB benchmarks/breaker.py recovery.py "$lab/local"
-"$MCP_PYTHON" -IB benchmarks/refusal.py recovery.py "$lab/mcp"
+PYTHONPATH="$PWD/src" python3 -B benchmarks/breaker.py recovery.py "$lab/local"
+PYTHONPATH="$PWD/src" "$MCP_PYTHON" -B benchmarks/refusal.py recovery.py "$lab/mcp"
 ```
 
 <details>
