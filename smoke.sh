@@ -8,7 +8,7 @@ trap 'rm -rf -- "$work"' EXIT
 uv build --out-dir "$work/dist"
 mkdir "$work/suite"
 tar -xzf "$work"/dist/*.tar.gz --strip-components=1 -C "$work/suite"
-for entry in smoke.sh *.md *.py alerts.json benchmarks examples src; do
+for entry in smoke.sh *.md *.py alerts.json benchmarks examples docs figures src; do
     diff -ru --exclude=__pycache__ "$entry" "$work/suite/$entry"
 done
 # Neither the checkout nor unpacked package may supply imports, including in children.

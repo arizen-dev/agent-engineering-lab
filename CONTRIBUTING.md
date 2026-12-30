@@ -29,3 +29,13 @@ d2 --layout=elk --elk-nodeNodeBetweenLayers=35 --scale=1 figures/receipts.d2 fig
 ```
 
 Check each image at phone width on light and dark backgrounds. Read each text alternative alone. Match the alert totals against `python3 -ESB incident.py` and the shipment sequence against `python3 -ESB lab.py --case "two lost replies"`. A shipment record establishes what shipping recorded. A delivery claim needs separate evidence.
+
+For the [delegation check](map.md#a05), compare the recorded calls with the trusted policy in [the trace exercise](TRACE.md#audit-delegated-work). Check the child total separately from the whole chain. Use the same offline prerequisites.
+
+```sh
+d2 --version
+for src in figures/delegation.d2; do
+  d2 validate "$src" &&
+    d2 --layout=elk --elk-nodeNodeBetweenLayers=35 --scale=1 "$src" "${src%.d2}.png" || exit 1
+done
+```

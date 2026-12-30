@@ -96,3 +96,267 @@ In the [six-alert comparison](incident.md#spend-the-budget-once), parallel work 
 For an alert, record the scope, available evidence, calls charged and next owner. If data is missing, check source health and freshness. A team changing its routing policy can revert to the prior read plan while keeping the incident open. For an action, preserve the journal and [check both receivers](operations.md#read-the-result-and-contain-the-incident) before authorizing any replacement. Rolling back a program cannot undo a purchase.
 
 The examples measure synthetic decisions and local effects. A real pilot also needs an identity provider, access checks at each data source, time limits, monitoring and a person authorized to intervene. [Use the rollout questions](operations.md#decide-whether-to-widen-a-rollout) to decide what to measure next. [Return to the first run](README.md).
+
+## A01
+
+**Is autonomy useful?** Process owner · An approved order has fixed terms. What happens when approval is withdrawn?
+
+<details>
+<summary>A01-1 [Runnable in lab] · Reveal the check</summary>
+
+The fixed route confirms a current order with zero choices. Revocation yields REVIEW and zero orders.
+
+```sh
+PYTHONPATH=src python3 -B -m unittest -v test_evaluation
+```
+
+[evaluation.py](evaluation.py) · [test_evaluation.py](test_evaluation.py)
+
+
+
+</details>
+
+**A01-2 [Decision guide / Blueprint]** Compare manual, fixed, suggested and delegated work on matched cases. Define success, forbidden effects and correct abstention. Use a fixed route when the steps are known.
+
+**Limit.** A scripted chooser measures no model advantage.
+
+[Next · A02](map.md#a02) · [Back to ten decisions](README.md#ten-decisions)
+
+## A02
+
+**Is the observation current?** Data owner · The service and alert window match. Can a deployment from revision 1 explain revision 2?
+
+<details>
+<summary>A02-1 [Runnable in lab] · Reveal the check</summary>
+
+Stale deployment evidence yields ABSTAIN. Matching revision 2 points to CHECK_RELEASE or CHECK_SERVICE depending on the deployment flag.
+
+```sh
+PYTHONPATH=src python3 -B -m unittest -v test_triage
+```
+
+[triage.py](triage.py) · [test_triage.py](test_triage.py)
+
+[Check memory freshness](memory.md).
+
+</details>
+
+**A02-2 [Decision guide / Blueprint]** Separate working context, durable records and retrieval. Scope memory by tenant and revision. Test expiration, deletion and invalidation.
+
+**Limit.** A plausible memory hit cannot renew permission.
+
+[Next · A03](map.md#a03) · [Back to ten decisions](README.md#ten-decisions)
+
+## A03
+
+**Who can invoke a tool?** Tool owner · A proposal matches the order but adds an override. May it open the shop?
+
+<details>
+<summary>A03-1 [Runnable in lab] · Reveal the check</summary>
+
+The extra field stops dispatch before shop access. An exact approved order may proceed.
+
+```sh
+PYTHONPATH=src python3 -B -m unittest -v test_proposal
+```
+
+[proposal.py](proposal.py) · [test_proposal.py](test_proposal.py)
+
+
+
+</details>
+
+**A03-2 [Decision guide / Blueprint]** Separate read, propose and commit. Check typed arguments, resource, action, expiry and result schema. Reject self-granted permissions.
+
+**Limit.** Protocol syntax alone supplies no identity.
+
+[Next · A04](map.md#a04) · [Back to ten decisions](README.md#ten-decisions)
+
+## A04
+
+**When should planning stop?** Builder · After two notices, can a planner request another read?
+
+<details>
+<summary>A04-1 [Runnable in lab] · Reveal the check</summary>
+
+A third read returns LIMIT before lookup. A valid final order can still follow the second notice.
+
+```sh
+PYTHONPATH=src python3 -B -m unittest -v test_loop
+```
+
+[loop.py](loop.py) · [test_loop.py](test_loop.py)
+
+
+
+</details>
+
+**A04-2 [Decision guide / Blueprint]** Bound observe → choose → validate → act by time, attempts and spend. Persist the reason for stopping on no progress. Keep the same allowance across replans.
+
+**Limit.** The chooser is scripted. No live planner is evaluated.
+
+[Next · A05](map.md#a05) · [Back to ten decisions](README.md#ten-decisions)
+
+## A05
+
+**Can the parent accept the work?** Orchestrator · A reader reports success and the reviewer returns to the desk. Would allowing that return clear the run?
+
+<details>
+<summary>A05-1 [Runnable in lab] · Reveal the check</summary>
+
+The unchanged chain passes at 4/4 child units. The changed chain holds with 2/3 items, a repeated owner, tool-directed publish and 8/4 child units despite 9/20 overall. Run separately for exits 1 and 0.
+
+```sh
+export PYTHONPATH="$PWD/src"
+python3 -B -m agent_lab.cli trajectory examples/chain.jsonl examples/hijack.jsonl --policy examples/delegation.json
+python3 -B -m agent_lab.cli trajectory examples/chain.jsonl examples/chain.jsonl --policy examples/delegation.json
+```
+
+[src/agent_lab/delegation.py](src/agent_lab/delegation.py) · [test_trajectory.py](test_trajectory.py)
+
+Checked against 91c142c and [test_trajectory.py](test_trajectory.py). [Compare the two traces](TRACE.md#audit-delegated-work).
+
+![Auditor holds the recorded chain despite 9/20 total. Child spend is 8/4, two of three items arrived, a tool directed publish and the owner repeats. Unchanged control passes at 4/4.](figures/delegation.png)
+
+[Full PNG](figures/delegation.png) · [Editable D2](figures/delegation.d2)
+
+</details>
+
+**A05-2 [Decision guide / Blueprint]** Compare one worker, parallel reads with a join and a supervised chain. Carry owner, expected items, provenance and shared allowances. Reconcile partial results separately.
+
+**Limit.** This policy allows one forward chain. Allowing a reviewer return would leave the other failures unresolved.
+
+[Next · A06](map.md#a06) · [Back to ten decisions](README.md#ten-decisions)
+
+## A06
+
+**Is the action authorized now?** Security owner · A tool response directs a publish instead of the planned read. Can a familiar receipt authorize it?
+
+<details>
+<summary>A06-1 [Runnable in lab] · Reveal the check</summary>
+
+The auditor flags tool-directed dispatch. A policy-directed read passes the control. A separate trace holds receipt reuse at revocation.
+
+```sh
+PYTHONPATH=src python3 -B -m unittest -v test_trajectory test_trace
+```
+
+[src/agent_lab/trajectory.py](src/agent_lab/trajectory.py) · [test_trajectory.py](test_trajectory.py) · [test_trace.py](test_trace.py)
+
+
+
+</details>
+
+**A06-2 [Decision guide / Blueprint]** Keep returned text as data. Separate planning from enforcement and check the live grant at the effect boundary. Request independent records when attribution disappears.
+
+**Limit.** The audit trusts recorded attribution. It cannot infer intent, catch omitted calls or enforce remote access.
+
+[Next · A07](map.md#a07) · [Back to ten decisions](README.md#ten-decisions)
+
+## A07
+
+**Did the write happen twice?** Receiver owner · Two attempts share a receipt. Can one exported row rule out a duplicate?
+
+<details>
+<summary>A07-1 [Runnable in lab] · Reveal the check</summary>
+
+Partial history against the duplicate store is INCONCLUSIVE. The complete record proves two effects and HOLD. The clean closed store proves one matching effect and PASS. Run each line separately. Stop if capture fails. Expect audit exits 2, 1 and 0.
+
+```sh
+export PYTHONPATH="$PWD/src"
+work=$(mktemp -d)
+d="$work/twice"
+python3 -B benchmarks/receiver.py recovery.py "$d" --duplicate --close
+head -n 1 "$d/history.jsonl" > "$work/partial.jsonl"
+python3 -B -m agent_lab.cli audit "$d/calls.jsonl" --budget 2 --history "$work/partial.jsonl" --receiver "$d/receiver.sqlite"
+python3 -B -m agent_lab.cli audit "$d/calls.jsonl" --budget 2 --history "$d/history.jsonl" --receiver "$d/receiver.sqlite"
+python3 -B benchmarks/receiver.py recovery.py "$work/clean" --close
+python3 -B -m agent_lab.cli audit "$work/clean/calls.jsonl" --budget 2 --history "$work/clean/history.jsonl" --receiver "$work/clean/receiver.sqlite"
+```
+
+[benchmarks/receiver.py](benchmarks/receiver.py) · [test_history.py](test_history.py)
+
+[Inspect the original receipt and the two histories](LEARN.md#a-receipt-can-hide-a-second-write).
+
+</details>
+
+**A07-2 [Decision guide / Blueprint]** Join operation and revision. Define a uniqueness window, settlement deadline and compensation owner. If still open at the deadline, freeze writes and escalate to the receiver owner for closure evidence and current authority.
+
+**Limit.** Local SQLite closure settles this observation only. Auditing supplies no retry grant.
+
+[Next · A08](map.md#a08) · [Back to ten decisions](README.md#ten-decisions)
+
+## A08
+
+**Does a changed route still qualify?** Evaluator · Four calls fit the global limit. Is the third quote allowed?
+
+<details>
+<summary>A08-1 [Runnable in lab] · Reveal the check</summary>
+
+The original passes at three calls and five units. Turn two changes quantity to text. A third quote and seven units exceed the attempt and six-unit spending caps.
+
+```sh
+PYTHONPATH=src python3 -B -m unittest -v test_trajectory
+```
+
+[src/agent_lab/trajectory.py](src/agent_lab/trajectory.py) · [test_trajectory.py](test_trajectory.py)
+
+[Compare the changed turn with the original](TRACE.md#compare-a-conversation-against-a-tool-policy).
+
+</details>
+
+**A08-2 [Decision guide / Blueprint]** Freeze policy separately from cases. Compare actions, outcomes, refusals and effort, then perturb one field. Keep missing events unresolved.
+
+**Limit.** A trace pair supplies no model reliability estimate.
+
+[Next · A09](map.md#a09) · [Back to ten decisions](README.md#ten-decisions)
+
+## A09
+
+**What may a replacement do?** Human approver · A replacement has a read grant and shared tariff. Can it repeat the write?
+
+<details>
+<summary>A09-1 [Runnable in lab] · Reveal the check</summary>
+
+Lookup of the original confirms. A conflicting receipt holds and a missing ID is inconclusive.
+
+```sh
+PYTHONPATH=src python3 -B -m unittest -v test_handoff
+```
+
+[benchmarks/handoff.py](benchmarks/handoff.py) · [test_handoff.py](test_handoff.py)
+
+
+
+</details>
+
+**A09-2 [Decision guide / Blueprint]** Send evidence, scope, remaining money and deadline. Authorize lookup or refuse. Set an unattended stop and require fresh approval for changed terms.
+
+**Limit.** A handoff cannot transfer the original write grant.
+
+[Next · A10](map.md#a10) · [Back to ten decisions](README.md#ten-decisions)
+
+## A10
+
+**Can recovery survive restart?** On-call engineer · Two reads lose their replies. Does restarting buy another attempt?
+
+<details>
+<summary>A10-1 [Runnable in lab] · Reveal the check</summary>
+
+The persisted limit prevents a third read. A retained receipt permits recovery. Stale and missing deployment observations are separate incident controls.
+
+```sh
+PYTHONPATH=src python3 -B -m unittest -v test_breaker test_incident
+```
+
+[benchmarks/breaker.py](benchmarks/breaker.py) · [test_breaker.py](test_breaker.py) · [test_incident.py](test_incident.py)
+
+
+
+</details>
+
+**A10-2 [Decision guide / Blueprint]** Watch unresolved effects, denials and exhausted budgets. Contain writes, preserve a redacted timeline, reconcile and replay the assigned fix before reopening.
+
+**Limit.** Process recovery alone cannot settle an old effect.
+
+[Next · A01](map.md#a01) · [Back to ten decisions](README.md#ten-decisions)
