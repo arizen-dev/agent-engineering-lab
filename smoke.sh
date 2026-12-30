@@ -34,6 +34,11 @@ assert path.is_relative_to(Path(sysconfig.get_path("purelib")).resolve()), path
 print("Installed CLI", path)
 PY
     run="$work/$kind-run"
+    route=("$bin/agent-lab" trajectory examples/before.jsonl)
+    expect 1 "${route[@]}" examples/after.jsonl --policy examples/policy.json --html "$run-turns.html" |
+        grep -F 'retry storm'
+    grep -qF 'cost loop' "$run-turns.html"
+    "${route[@]}" examples/before.jsonl --policy examples/policy.json | grep -Fx PASS
     printf 'shipment,boxes\nS-42,2\n' > "$run.csv"
     "$bin/python" -B benchmarks/handoff.py "$run.csv" "$run" --inject
     check=("$bin/agent-lab" handoff "$run" --approval "$run/approval.json" --tariff "$run/tariff.json")

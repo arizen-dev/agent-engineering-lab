@@ -1,0 +1,7 @@
+{
+  "max_attempts": 2, "max_calls": 4, "max_cost": 6,
+  "tools": {
+    "quote": {"cost": 2, "schema": {"units": "integer"}},
+    "stock": {"cost": 1, "schema": {"sku": "string"}}
+  }
+}

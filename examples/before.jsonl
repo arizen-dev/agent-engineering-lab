@@ -1,0 +1,2 @@
+{"turn":1,"calls":[{"operation":"check","tool":"stock","arguments":{"sku":"box"},"outcome":"ok"},{"operation":"price","tool":"quote","arguments":{"units":2},"outcome":"timeout"}]}
+{"turn":2,"calls":[{"operation":"price","tool":"quote","arguments":{"units":2},"outcome":"ok"}]}

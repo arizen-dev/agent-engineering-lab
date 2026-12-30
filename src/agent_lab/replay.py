@@ -132,13 +132,15 @@ Entries with findings {affected}/{len(steps)}</p>
 <main id="steps" aria-label="Audit entries">{"".join(cards)}</main>
 <footer>Each step or history entry counts once, even with multiple findings. Matching operation numbers link retries within this report.
 A tool result does not establish a committed effect. No action is executed or authorized here.</footer></html>"""
-        # Link only after close succeeds. An existing name always wins.
-        with tempfile.TemporaryDirectory(
-            dir=Path(path).parent, prefix=".report-"
-        ) as work:
-            staged = os.path.join(work, "data")
-            with open(
-                staged, "xb", opener=lambda name, flags: os.open(name, flags, 0o600)
-            ) as stream:
-                stream.write(page.encode())
-            os.link(staged, path)
+        publish(path, page)
+
+
+def publish(path, page):
+    # Link only after close succeeds. An existing name always wins.
+    with tempfile.TemporaryDirectory(dir=Path(path).parent, prefix=".report-") as work:
+        staged = os.path.join(work, "data")
+        with open(
+            staged, "xb", opener=lambda name, flags: os.open(name, flags, 0o600)
+        ) as stream:
+            stream.write(page.encode())
+        os.link(staged, path)

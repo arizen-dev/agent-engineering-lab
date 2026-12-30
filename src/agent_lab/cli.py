@@ -229,6 +229,13 @@ def main():
         prog="agent-lab", description="Audit a local tool-call trace offline."
     )
     sub = parser.add_subparsers(dest="command", required=True)
+    trajectory = sub.add_parser(
+        "trajectory", help="compare two ordered conversations against a tool policy"
+    )
+    trajectory.add_argument("before", type=Path)
+    trajectory.add_argument("after", type=Path)
+    trajectory.add_argument("--policy", type=Path, required=True)
+    trajectory.add_argument("--html", type=Path, help="new offline trajectory report")
     check = sub.add_parser(
         "audit", help="check a JSONL trace against a shared attempt budget"
     )
@@ -265,6 +272,10 @@ def main():
     handoff.add_argument("--approval", type=Path, required=True)
     handoff.add_argument("--tariff", type=Path, required=True)
     args = parser.parse_args()
+    if args.command == "trajectory":
+        from .trajectory import run
+
+        return run(args, read_lines, parse_object)
     if args.command == "handoff":
         from .handoff import check_handoff
 

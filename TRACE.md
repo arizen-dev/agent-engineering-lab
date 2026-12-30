@@ -33,3 +33,24 @@ agent-lab audit examples/return.jsonl --budget 2 --html "$work/retry.html"
 **Contrast with a revoked retry.** The last command audits a separate shipping-label trace. Open `retry.html` and select **Show findings only**. One of two entries remains. Step 2 reused the receipt at the exact revocation time, so the audit holds (exit 1). Clear the filter to see the timeout. A matched receipt cannot renew a grant.
 
 The [injection](benchmarks/handoff.py) changes only the exported lookup receipt. All three reviews use the same policy, costs and database. In a real review obtain an independent original from the same run. Editing a log to match the expected receipt supplies no evidence. This local exercise sends no shipment.
+
+## Compare a conversation against a tool policy
+
+Run from the extracted archive with the command installed. Predict the result if a worker retries the quote on a later turn and sends the quantity as text.
+
+```bash
+work=$(mktemp -d)
+agent-lab trajectory examples/before.jsonl examples/after.jsonl \
+  --policy examples/policy.json --html "$work/turns.html"
+agent-lab trajectory examples/before.jsonl examples/before.jsonl --policy examples/policy.json
+```
+
+Open the new report offline. The [first trace](examples/before.jsonl) makes three calls for five units. The [candidate](examples/after.jsonl) makes four for seven. Four calls meet the [policy](examples/policy.json), but the third quote attempt exceeds the two-attempt allowance. It also changes the operation arguments, sends a string instead of an integer and takes spending past six. The candidate holds (1). Replaying the original as the candidate passes (0).
+
+Supply JSONL with consecutive integer turns starting at 1. Include `calls: []` for an observed turn without dispatches. Align the same conversation by turn number and keep calls in order. A changed turn compares the complete records, including outcomes and argument values. Operation aliases span both files. Raw keys, arguments and tool names stay out of the report.
+
+- Each call has a tool name, operation key, arguments and outcome (`ok`, `timeout` or `error`). The trusted policy lists allowed tools, exact required argument names and types (`string`, `integer`, `boolean`) and fixed nonnegative integer costs. No coercion or extra fields.
+- Count every dispatch, including timeouts. Attempts accumulate per tool and operation across turns. Charging a repeated operation or identical tool request above the total cost limit flags a cost loop. Unknown tools hold and contribute no assumed price. These are policy units, not a provider bill.
+- The candidate determines the exit. Baseline violations remain visible for comparison. Unequal turn counts give INCONCLUSIVE (2) unless a candidate violation is known. Invalid input also exits 2. An output failure preserves HOLD and otherwise exits 2.
+
+This assumes complete, ordered captures and a separately trusted policy. A passing policy check cannot prove the task succeeded or the caller had authority. Use `audit` for grants and receiver history.

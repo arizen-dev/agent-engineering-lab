@@ -1,6 +1,7 @@
 # Agent Engineering Lab
 
 [Follow a shipment record through a conflicting receipt and recovery](TRACE.md).
+[Compare a two-turn retry with a fixed tool policy](TRACE.md#compare-a-conversation-against-a-tool-policy).
 
 A practical guide to choosing how much work to delegate and checking what an agent actually did.
 
