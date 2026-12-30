@@ -1,6 +1,8 @@
 # Who should choose the next tool?
 
-A fixed workflow can place an approved order. What changes if a notice arrives before checkout? Give a script and a tool chooser the same notices, permissions and limits, then compare the orders the shop accepts.
+**Keep the fixed workflow when notices are optional.** If the shop requires a stock check, try a lookup rule first. Add an agent only when changing observations call for a different action and you can verify every grant.
+
+Compare the orders the shop accepts before and after it starts requiring a stock check. Which approach still works when that rule changes?
 
 In this lab a script makes each proposal. You can inspect the consequences of its decisions without attributing them to a particular model. Start in the [lab directory](README.md) with Python 3.12.
 

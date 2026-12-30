@@ -36,7 +36,7 @@ Both calls fit the budget and name the same receipt. The grant ended just as the
 
 ## Ten decisions
 
-Once you can reproduce a failure locally, try a supervised pilot. Set one deadline and count only authorized completions the receiver can confirm. Include tool and review costs before expanding. Count duplicate effects, unsafe calls and unresolved cases separately. Missing costs or zero qualifying results leave unit cost unknown.
+Once you can reproduce a failure locally, try a supervised pilot. Set one deadline and count only authorized completions the receiver can confirm. Include tool and review costs before expanding. Count duplicate effects, unsafe calls and unresolved cases separately.
 
 ```mermaid
 mindmap
@@ -66,18 +66,20 @@ mindmap
 - Builder · [A02](map.md#a02) → [A03](map.md#a03) → [A04](map.md#a04) → [A05](map.md#a05)
 - Operator · [A06](map.md#a06) → [A07](map.md#a07) → [A10](map.md#a10)
 
-| Decision | [Runnable in lab] | [Decision guide / Blueprint] |
+| Decision | Runnable in lab | Decision guide |
 |---|---|---|
-| [A01 Choose autonomy](map.md#a01) | Revoked approval stops even the fixed route. [test_evaluation.py](test_evaluation.py) | [Is autonomy useful?](map.md#a01) A scripted chooser measures no model advantage. |
-| [A02 Scope state and memory](map.md#a02) | Stale deployment evidence yields ABSTAIN. [test_triage.py](test_triage.py) | [Is the observation current?](map.md#a02) A plausible memory hit cannot renew permission. |
-| [A03 Bind tool contracts](map.md#a03) | The extra field stops dispatch before shop access. [test_proposal.py](test_proposal.py) | [Who can invoke a tool?](map.md#a03) Protocol syntax alone supplies no identity. |
-| [A04 Stop the loop](map.md#a04) | A third read returns LIMIT before lookup. [test_loop.py](test_loop.py) | [When should planning stop?](map.md#a04) The chooser is scripted. No live planner is evaluated. |
-| [A05 Delegate and join](map.md#a05) | A return to the desk and 2/3 items hold the chain. [test_trajectory.py](test_trajectory.py) | [Can the parent accept the work?](map.md#a05) This policy allows one forward chain. Allowing a reviewer return would leave the other failures unresolved. |
-| [A06 Audit permissions](map.md#a06) | A tool directs publish. A separate receipt fails at revocation. [test_trajectory.py](test_trajectory.py) · [test_trace.py](test_trace.py) | [Is the action authorized now?](map.md#a06) The audit trusts recorded attribution. It cannot infer intent, catch omitted calls or enforce remote access. |
-| [A07 Reconcile effects](map.md#a07) | Partial history against the duplicate store is INCONCLUSIVE. [test_history.py](test_history.py) | [Did the write happen twice?](map.md#a07) Local SQLite closure settles this observation only. Auditing supplies no retry grant. |
-| [A08 Replay trajectories](map.md#a08) | Four calls fit but a third quote exceeds the retry cap. [test_trajectory.py](test_trajectory.py) | [Does a changed route still qualify?](map.md#a08) A trace pair supplies no model reliability estimate. |
-| [A09 Escalate and budget](map.md#a09) | Lookup of the original confirms. [test_handoff.py](test_handoff.py) | [What may a replacement do?](map.md#a09) A handoff cannot transfer the original write grant. |
-| [A10 Recover and investigate](map.md#a10) | The persisted limit prevents a third read. [test_breaker.py](test_breaker.py) · [test_incident.py](test_incident.py) | [Can recovery survive restart?](map.md#a10) Process recovery alone cannot settle an old effect. |
+| [A01 Choose autonomy](map.md#a01) | Revoked approval stops even the fixed route. [test_evaluation.py](test_evaluation.py) | [Keep the fixed workflow when it meets the same requirements for less effort.](map.md#a01) |
+| [A02 Scope state and memory](map.md#a02) | Stale deployment evidence yields ABSTAIN. [test_triage.py](test_triage.py) | [Check the tenant and revision before reusing a saved observation.](map.md#a02) |
+| [A03 Bind tool contracts](map.md#a03) | The extra field stops dispatch before shop access. [test_proposal.py](test_proposal.py) | [Verify who is calling and which resources they may change.](map.md#a03) |
+| [A04 Stop the loop](map.md#a04) | A third read returns LIMIT before lookup. [test_loop.py](test_loop.py) | [Stop when the call budget runs out, even if the agent changes its plan.](map.md#a04) |
+| [A05 Delegate and join](map.md#a05) | A return to the desk and 2/3 items hold the chain. [test_trajectory.py](test_trajectory.py) | [Match each returned item to the assignment before accepting the handoff.](map.md#a05) |
+| [A06 Audit permissions](map.md#a06) | A tool directs publish. A separate receipt fails at revocation. [test_trajectory.py](test_trajectory.py) · [test_trace.py](test_trace.py) | [Verify active permission at call time before allowing a write.](map.md#a06) |
+| [A07 Reconcile effects](map.md#a07) | Partial history against the duplicate store is INCONCLUSIVE. [test_history.py](test_history.py) | [Reconcile the receiver’s ledger before retrying a timed-out request.](map.md#a07) |
+| [A08 Replay trajectories](map.md#a08) | Four calls fit but a third quote exceeds the retry cap. [test_trajectory.py](test_trajectory.py) | [Compare both routes under the same policy and check retries for each tool.](map.md#a08) |
+| [A09 Escalate and budget](map.md#a09) | Lookup of the original confirms. [test_handoff.py](test_handoff.py) | [Give the replacement worker a fresh grant before it writes.](map.md#a09) |
+| [A10 Recover and investigate](map.md#a10) | The persisted limit prevents a third read. [test_breaker.py](test_breaker.py) · [test_incident.py](test_incident.py) | [Restore the remaining budget and resolve pending writes before resuming.](map.md#a10) |
+
+The lab checks decisions against recorded calls and local effects. A scripted chooser measures no model advantage, and a complete receiver history confirms write count without authorizing a retry.
 
 If an exception disappears, Retrieval locates the loss, the agent should withhold the action and the delivery owner decides whether to reverse the release. Each project checks its own part of that decision.
 
