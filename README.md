@@ -8,9 +8,9 @@
 
 Compare tool calls with the permissions in force at each step and the records kept by the receiving service. You can see when to stop, when to investigate and what would justify closing the job.
 
-[Try it in 60 seconds](#try-it-in-60-seconds) · [Ten decisions](#ten-decisions) · [Offline atlas](docs/atlas.html)
+[Try it in 60 seconds](#try-it-in-60-seconds) · [Ten decisions](#ten-decisions) · [Offline guide](docs/atlas.html)
 
-The examples use fictional records. The Python checks run locally. For the interactive guide, download the raw HTML file and open it in a browser.
+The examples use fictional records. The Python checks run locally. To use the offline guide, download `docs/atlas.html` and open it in your browser.
 
 ## Try it in 60 seconds
 
@@ -22,9 +22,9 @@ From the project root on Linux with Python 3.12, run this without installing any
 PYTHONPATH=src python3 -B -m agent_lab.cli audit examples/return.jsonl --budget 2
 ```
 
-Both calls fit the budget and name the same receipt. The grant ended just as the worker retried. The last line is **HOLD** (exit 1). Check permission again before any further action. To count actual writes, inspect the receiver’s records.
+Both calls fit the budget and name the same receipt. The grant ended just as the worker retried. The last line is **HOLD** (exit 1). Check permission again before any further action. To count actual writes, inspect the service’s records.
 
-**Did the write happen twice?** [Inspect the receiver](LEARN.md#a-receipt-can-hide-a-second-write) or [decide whether to retry](map.md#a07).
+**Did the write happen twice?** [Inspect the service’s records](LEARN.md#a-receipt-can-hide-a-second-write) or [decide whether to retry](map.md#a07).
 
 **Need a report?** [Audit a trace in five minutes](#audit-a-trace-in-five-minutes) or [use your own trace](#use-your-own-trace).
 

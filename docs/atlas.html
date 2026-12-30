@@ -2,7 +2,7 @@
 <html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
-<title>Agent Runtime Engineering · Decision atlas</title>
+<title>Agent Runtime Engineering · Offline guide</title>
 <style>
 :root{color-scheme:light;--bg:#f4f6f7;--paper:white;--ink:#132d40;--sub:#415e70;--line:#bdcdd5;--accent:#006960;--wash:#def3ec;--focus:#bc5100}
 @media(prefers-color-scheme:dark){:root:not(.light){color-scheme:dark;--bg:#0e1c27;--paper:#162b38;--ink:#edf5ff;--sub:#b9cfdd;--line:#486575;--accent:#80e1cd;--wash:#16433f;--focus:#ffc068}}
@@ -34,11 +34,11 @@ aside{margin-top:1.5rem}footer{margin-top:1rem}img{display:block;width:min(100%,
 </style>
 <nav aria-label="Project summaries"><a href="#ai-delivery-lab">AI SDLC &amp; Org</a> <span>↔</span> <a href="#retrieval-replay">RAG &amp; Evidence</a> <span>↔</span> <a href="#agent-engineering-lab" aria-current="page">Agent Runtime</a></nav>
 <header><h1>Agent Runtime Engineering</h1><h2>An agent timed out halfway through a job. Can you safely retry, or would that repeat a write?</h2><p>Compare tool calls with the permissions in force at each step and the records kept by the receiving service. You can see when to stop, when to investigate and what would justify closing the job.</p>
-<p class="row"><a href="#A07">Inspect the receiver</a> · <a href="#A05">Review delegation</a></p>
+<p class="row"><a href="#A07">Inspect the service’s records</a> · <a href="#A05">Review delegation</a></p>
 <p>Follow a decision below or try the local Python check with fictional data.</p>
 <details><summary>Try it in 60 seconds</summary><p>A shipping service times out. A worker retries with the same key and gets the same receipt. Was the second call allowed?</p>
 <p>From the project root on Linux with Python 3.12</p><pre><code>PYTHONPATH=src python3 -B -m agent_lab.cli audit examples/return.jsonl --budget 2</code></pre>
-<details><summary>What should I see?</summary><p>Both calls fit the budget and name the same receipt. The grant ended just as the worker retried. The last line is HOLD (exit 1). Check permission again before any further action. To count actual writes, inspect the receiver’s records.</p></details></details></header>
+<details><summary>What should I see?</summary><p>Both calls fit the budget and name the same receipt. The grant ended just as the worker retried. The last line is HOLD (exit 1). Check permission again before any further action. To count actual writes, inspect the service’s records.</p></details></details></header>
 <form hidden id="filters">
 <label>Search stages<input type="search" placeholder="Symptom, method or test" id="query"></label>
 <label>Role<select id="role"><option value="">All roles</option><option>Leader</option><option>Builder</option><option>Operator</option></select></label>
