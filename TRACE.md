@@ -12,10 +12,14 @@ python -B benchmarks/handoff.py "$work/manifest.csv" "$run" --inject
 review() {
   agent-lab handoff "$run" --approval "$run/approval.json" \
     --tariff "$run/tariff.json" --calls "$run/$1.jsonl"
+  local code=$?
+  echo "$1 exited $code"
+  return "$code"
 }
 review conflict
 review missing
 review calls
+agent-lab audit examples/return.jsonl --budget 2 --html "$work/retry.html"
 ```
 
 | Trace | What to check |
@@ -25,5 +29,7 @@ review calls
 | 03 · Conflict | `HOLD \| step 2 \| lookup receipt_id mismatch` (exit 1). The altered export quotes another shipment’s receipt. Stop and reconcile it against the closed store. |
 | 04 · Missing | `missing lookup receipt_id` leaves the decision inconclusive (exit 2). A lost observation cannot establish a second write. |
 | 05 · Recover | Reading the retained original `calls.jsonl` gives `CONFIRMED` (exit 0). Its effect and receipt match the one receiver row. No additional call is dispatched. |
+
+**Contrast with a revoked retry.** The last command audits a separate shipping-label trace. Open `retry.html` and select **Show findings only**. One of two entries remains. Step 2 reused the receipt at the exact revocation time, so the audit holds (exit 1). Clear the filter to see the timeout. A matched receipt cannot renew a grant.
 
 The [injection](benchmarks/handoff.py) changes only the exported lookup receipt. All three reviews use the same policy, costs and database. In a real review obtain an independent original from the same run. Editing a log to match the expected receipt supplies no evidence. This local exercise sends no shipment.

@@ -18,14 +18,24 @@ header{border-top:5px solid #185d64;padding-top:1rem}
 small{font-weight:bold;letter-spacing:.1em}
 a{color:#145960;text-underline-offset:.2em}
 summary,label{cursor:pointer;font-weight:650}
+summary{line-height:1.6}
+summary span{display:block;font-size:.88rem}
+:focus-visible{outline:3px solid #145960;outline-offset:4px}
+.stats{padding:.8rem 1rem;background:#e4eeeb;border-radius:.45rem}
+.PASS{color:#145960}
 details{margin:.8rem 0;background:white;border-left:5px solid #577582;padding:1rem}
-details:target{outline:3px solid #145960}
+details:target{outline:3px solid #145960;scroll-margin-top:1rem}
 .HOLD{border-color:#a13425;color:#902c22}
 .INCONCLUSIVE{border-color:#996100;color:#794800}
 input:checked~main .clear{display:none}
 input{width:1.2rem;height:1.2rem;vertical-align:middle}
 footer{border-top:1px solid #97a5ae;margin-top:1.6rem;padding-top:1rem}
-@media print{input,label,nav{display:none}input:checked~main .clear{display:block}}
+@media print{
+  input,label,nav{display:none}
+  input:checked~main .clear{display:block}
+  details{break-inside:avoid}
+  details::details-content{content-visibility:visible;display:block}
+}
 """
 
 
@@ -67,6 +77,7 @@ class Replay:
             steps.append(None)
         cards = []
         first = None
+        affected = 0
         for index, step in enumerate(steps):
             title = f"Step {step}" if step is not None else "Receiver history"
             issues = self.issues.get(step, [])
@@ -77,6 +88,8 @@ class Replay:
                 if issues
                 else "clear"
             )
+            if issues:
+                affected += 1
             if first is None and severity == verdict:
                 first = index
             reasons = "".join(
@@ -84,13 +97,20 @@ class Replay:
             )
             info = self.steps.get(step, "No counted dispatch" if step else scope)
             detail = f"<ul>{reasons}</ul>" if reasons else "No finding at this step."
+            badge = f"<span>{severity}</span>" if issues else ""
             cards.append(
                 f'<details id="s{index}" class="{severity}" {"open" if issues else ""}>'
-                f"<summary>{title} · {escape(info)}</summary>{detail}</details>"
+                f"<summary>{title} · {escape(info)}{badge}</summary>{detail}</details>"
             )
         jump = (
             f'<p><a href="#s{first}">Jump to first {verdict} finding</a></p>'
             if first is not None
+            else ""
+        )
+        controls = (
+            '<input type="checkbox" id="filter" aria-controls="steps">'
+            '<label for="filter"> Show findings only</label>'
+            if 0 < affected < len(steps)
             else ""
         )
         action = (
@@ -103,12 +123,14 @@ class Replay:
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-{digest}'; base-uri 'none'; form-action 'none'">
 <title>{verdict} · Tool call replay</title><style>{STYLE}</style>
 <header><small>TOOL CALL REPLAY / {escape(protocol.upper())}</small>
-<h1 class="{verdict}">{verdict}</h1>{len(self.steps)} calls · budget {budget} · {scope}
+<h1 class="{verdict}">{verdict}</h1>
+<p class="stats">Calls {len(self.steps)}/{budget} · {scope}<br>
+Entries with findings {affected}/{len(steps)}</p>
 <p>{action}</p></header>
 <nav>{jump}</nav>
-<input type="checkbox" id="filter"><label for="filter"> Show findings only</label>
-<main>{"".join(cards)}</main>
-<footer>Open any step to inspect the audit. Matching operation numbers link retries within this report.
+{controls}
+<main id="steps" aria-label="Audit entries">{"".join(cards)}</main>
+<footer>Each step or history entry counts once, even with multiple findings. Matching operation numbers link retries within this report.
 A tool result does not establish a committed effect. No action is executed or authorized here.</footer></html>"""
         # Link only after close succeeds. An existing name always wins.
         with tempfile.TemporaryDirectory(

@@ -34,11 +34,16 @@ assert path.is_relative_to(Path(sysconfig.get_path("purelib")).resolve()), path
 print("Installed CLI", path)
 PY
     run="$work/$kind-run"
-    "$bin/python" -B benchmarks/handoff.py recovery.py "$run" --inject
+    printf 'shipment,boxes\nS-42,2\n' > "$run.csv"
+    "$bin/python" -B benchmarks/handoff.py "$run.csv" "$run" --inject
     check=("$bin/agent-lab" handoff "$run" --approval "$run/approval.json" --tariff "$run/tariff.json")
     expect 1 "${check[@]}" --calls "$run/conflict.jsonl" | grep -F 'lookup receipt_id mismatch'
     expect 2 "${check[@]}" --calls "$run/missing.jsonl" | grep -F 'missing lookup receipt_id'
-    expect 0 "${check[@]}" | grep -Fx CONFIRMED
-    expect 1 "$bin/agent-lab" audit examples/return.jsonl --budget 2 | grep -F 'call at or after grant revocation'
+    expect 0 "${check[@]}" --calls "$run/calls.jsonl" | grep -Fx CONFIRMED
+    expect 1 "$bin/agent-lab" audit examples/return.jsonl --budget 2 --html "$run.html" |
+        grep -F 'call at or after grant revocation'
+    grep -qF 'Entries with findings 1/2' "$run.html"
+    grep -qF 'href="#s1"' "$run.html"
+    grep -qF '</html>' "$run.html"
 done
 "$work/wheel/bin/python" -I -B -m unittest discover -s . -v

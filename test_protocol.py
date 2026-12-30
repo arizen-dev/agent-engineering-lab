@@ -212,6 +212,20 @@ class ProtocolTest(unittest.TestCase):
         self.assertEqual(self.page.count("call at or after grant revocation"), 2)
         self.assertIn('href="#s0"', self.page)
 
+    def test_mixed_findings_count_one_entry_and_preserve_both_reasons(self):
+        rows = [request(1), reply(1)]
+        record = fact(1)
+        self.run_trace(rows, [record], 0, html=True)
+        self.assertIn("Entries with findings 0/1", self.page)
+        self.assertNotIn('id="filter"', self.page)
+        record["grant_revoked_at"] = record["at"]
+        del record["required_revision"]
+        self.run_trace(rows, [record], 1, html=True)
+        self.assertIn("Entries with findings 1/1", self.page)
+        self.assertIn("HOLD · call at or after grant revocation", self.page)
+        self.assertIn("INCONCLUSIVE · supply both revisions", self.page)
+        self.assertNotIn('id="filter"', self.page)
+
     def test_replay_preserves_only_local_operation_aliases(self):
         records = [
             dict(fact(str(i)), idempotency_key="PRIVATE", receipt_id="never-print-this")
@@ -228,3 +242,5 @@ class ProtocolTest(unittest.TestCase):
         self.assertIn("Content-Security-Policy", self.page)
         self.assertIn('href="#s1"', self.page)
         self.assertIn('type="checkbox"', self.page)
+        self.assertIn("Entries with findings 1/2", self.page)
+        self.assertIn('aria-controls="steps"', self.page)
