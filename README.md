@@ -24,55 +24,15 @@ PYTHONPATH=src python3 -B -m agent_lab.cli audit examples/return.jsonl --budget 
 
 Both calls fit the budget and name the same receipt. The grant ended just as the worker retried. The last line is **HOLD** (exit 1). Check permission again before any further action. To count actual writes, inspect the service’s records.
 
-**Did the write happen twice?** [Inspect the service’s records](LEARN.md#a-receipt-can-hide-a-second-write) or [decide whether to retry](map.md#a07).
+[Investigate the write](LEARN.md#a-receipt-can-hide-a-second-write) · [Generate a report](#audit-a-trace-in-five-minutes) · [Audit your own trace](#use-your-own-trace)
 
-**Need a report?** [Audit a trace in five minutes](#audit-a-trace-in-five-minutes) or [use your own trace](#use-your-own-trace).
-
-**Working through a failure?** [Recover a shipment](TRACE.md) · [Check retries against a policy](TRACE.md#compare-a-conversation-against-a-tool-policy) · [Inspect a handoff](TRACE.md#audit-delegated-work).
-
-For exported logs, [join Agents SDK spans, LangGraph tool events, MCP calls or OpenAI function items to application evidence](ARCHITECTURE.md). Before you count retries, decide whether you observed a proposal, a dispatched request or a committed effect. [Compare the audit with a plain count](TRADEOFFS.md).
+**For team leads** · [Decide whether autonomy pays](FIELD_GUIDE.md) by comparing a fixed workflow with a tool chooser on the same orders.
 
 | Start with | When it earns its cost | What to check |
 |---|---|---|
 | Fixed workflow | The same inputs always require the same steps. | Can a lookup and an explicit rule solve the task? |
 | Single agent | An observation changes which tool to use next. | Cap calls, preserve the original request and stop when evidence runs out. |
 | Multiple agents | Independent investigations can run in parallel under a shared deadline. | Compare total calls, decision time and disagreement with a single worker. Give one component authority to write. |
-
-## Audit a trace in five minutes
-
-To inspect both attempts side by side, save the same audit as an HTML report. Choose a new output filename.
-
-Install from the checkout in a Python 3.12 virtual environment. The audit reads a local file and never calls a tool or retries an action.
-
-```sh
-pip install -e .
-agent-lab audit examples/return.jsonl --budget 2 --html retry.html
-```
-
-Open the new `retry.html` offline. Jump to the first hold, then clear the findings filter if needed to compare the two attempts. Operation numbers are local aliases.
-
-The [two attempts](examples/return.jsonl) used exactly two calls and produced one distinct receipt ID. The grant ended at the instant of the second call. Expect `HOLD` and exit 1. The receipt cannot renew permission. To check for two writes under one receipt, [compare the calls with the receiver’s own history](ARCHITECTURE.md#count-committed-effects).
-
-For a control, copy the example to a private directory and set the second `grant_revoked_at` to `null`, meaning the grant was still active. The same receipt now passes. A second receipt for the same operation would require reconciliation. A missing receiver record leaves the effect unknown. In a real incident, preserve the original trace and ask the receiver for evidence before another write.
-
-### Use your own trace
-
-```sh
-agent-lab audit trace.jsonl --budget 12
-```
-
-Export one operation stream as UTF-8 JSON Lines, up to 8 MiB. Use one tool attempt per line, including retries. Keep aliases stable and remove payloads, names and credentials. Use `-` for standard input. [The example](examples/return.jsonl) shows every field.
-
-| Field | Contract |
-|---|---|
-| `step`, `tool`, `status` | Increasing positive integer, tool name and caller outcome (`ok`, `success`, `timeout`, `replayed` or `error`). |
-| `idempotency_key`, `receipt_id` | Stable strings for the intended operation and the effect confirmed by the receiver. Keys and receipts are scoped to a tool. |
-| `at`, `grant_revoked_at` | Call time and effective withdrawal time with seconds and UTC offset. Use explicit `null` for a grant known to be active. A missing field is unknown. |
-| `revision`, `required_revision` | Actual and authorized versions at that step. Use matching strings or nonnegative integers. |
-
-**Read the final line.** `PASS` (0) means the supplied records agree within budget. `HOLD` (1) means conflicting receipts, a call at or after withdrawal, a revision mismatch or too many attempts. `INCONCLUSIVE` (2) means evidence is missing or the input is invalid. A known violation takes priority over an unrelated missing field in a valid trace.
-
-A timeout can carry a receipt if you independently matched it in the receiver’s ledger. Without that match, use `null`. A later success alone cannot establish what the lost attempt did. Use one stable receipt per effect. A service issuing a new acknowledgment per retry needs its own mapping to effect IDs first.
 
 ## Ten decisions
 
@@ -121,7 +81,47 @@ mindmap
 
 If an exception disappears, Retrieval locates the loss, the agent should withhold the action and the delivery owner decides whether to reverse the release. Each project checks its own part of that decision.
 
-Each decision links to a local check and explains what its result means.
+## Audit a trace in five minutes
+
+To inspect both attempts side by side, save the same audit as an HTML report. Choose a new output filename.
+
+Install from the checkout in a Python 3.12 virtual environment. The audit reads a local file and never calls a tool or retries an action.
+
+```sh
+pip install -e .
+agent-lab audit examples/return.jsonl --budget 2 --html retry.html
+```
+
+Open the new `retry.html` offline. Jump to the first hold, then clear the findings filter if needed to compare the two attempts. Operation numbers are local aliases.
+
+The [two attempts](examples/return.jsonl) used exactly two calls and produced one distinct receipt ID. The grant ended at the instant of the second call. Expect `HOLD` and exit 1. The receipt cannot renew permission. To check for two writes under one receipt, [compare the calls with the receiver’s own history](ARCHITECTURE.md#count-committed-effects).
+
+For a control, copy the example to a private directory and set the second `grant_revoked_at` to `null`, meaning the grant was still active. The same receipt now passes. A second receipt for the same operation would require reconciliation. A missing receiver record leaves the effect unknown. In a real incident, preserve the original trace and ask the receiver for evidence before another write.
+
+## Use your own trace
+
+Export one operation stream as UTF-8 JSON Lines, up to 8 MiB. Use one tool attempt per line, including retries. Keep aliases stable and remove payloads, names and credentials. [The example](examples/return.jsonl) shows every field.
+
+[Install the CLI](#audit-a-trace-in-five-minutes), then check the file against your call budget. This example allows 12 calls. Use `-` for standard input.
+
+```sh
+agent-lab audit trace.jsonl --budget 12
+```
+
+| Field | Contract |
+|---|---|
+| `step`, `tool`, `status` | Increasing positive integer, tool name and caller outcome (`ok`, `success`, `timeout`, `replayed` or `error`). |
+| `idempotency_key`, `receipt_id` | Stable strings for the intended operation and the effect confirmed by the receiver. Keys and receipts are scoped to a tool. |
+| `at`, `grant_revoked_at` | Call time and effective withdrawal time with seconds and UTC offset. Use explicit `null` for a grant known to be active. A missing field is unknown. |
+| `revision`, `required_revision` | Actual and authorized versions at that step. Use matching strings or nonnegative integers. |
+
+**Read the final line.** `PASS` (0) means the supplied records agree within budget. `HOLD` (1) means conflicting receipts, a call at or after withdrawal, a revision mismatch or too many attempts. `INCONCLUSIVE` (2) means evidence is missing or the input is invalid. A known violation takes priority over an unrelated missing field in a valid trace.
+
+A timeout can carry a receipt if you independently matched it in the receiver’s ledger. Without that match, use `null`. A later success alone cannot establish what the lost attempt did. Use one stable receipt per effect. A service issuing a new acknowledgment per retry needs its own mapping to effect IDs first.
+
+**Working through a failure?** [Recover a shipment](TRACE.md) · [Check retries against a policy](TRACE.md#compare-a-conversation-against-a-tool-policy) · [Inspect a handoff](TRACE.md#audit-delegated-work).
+
+For exported logs, [join Agents SDK spans, LangGraph tool events, MCP calls or OpenAI function items to application evidence](ARCHITECTURE.md). Before you count retries, decide whether you observed a proposal, a dispatched request or a committed effect. [Compare the audit with a plain count](TRADEOFFS.md).
 
 ## Design and test a workflow
 

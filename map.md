@@ -2,7 +2,9 @@
 
 [Compare agent design patterns](patterns.md) · [First run](README.md) · [Incident investigation](incident.md) · [Tool choice](FIELD_GUIDE.md) · [Repair a reader](practice.md) · [Contribution guide](CONTRIBUTING.md)
 
-An investigator can stop when a report is stale. An order sender that loses a reply still needs to know whether the shop acted. Pick the decision you need to make next.
+After the shipping timeout, [check how many writes the service recorded](#a07) before deciding whether another attempt is safe.
+
+Pick the decision you need to make next.
 
 | If you are… | Follow this route | Leave with |
 |---|---|---|
