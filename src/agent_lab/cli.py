@@ -51,7 +51,8 @@ def reconcile(lines, operations, receipts, owners, holds, unknown, closed=None):
     """Count receiver writes by their own IDs, independently of acknowledgments."""
     exported = Counter()
     effects = {}
-    seen = {}
+    effect_owners = {}
+    matched_effects = set()
     for line_no, line in enumerate(lines, 1):
         try:
             row = parse_object(line, line_no)
@@ -68,36 +69,38 @@ def reconcile(lines, operations, receipts, owners, holds, unknown, closed=None):
         }:
             unknown.setdefault("unexpected receiver fields", None)
         tool, key = row.get("tool"), row.get("idempotency_key")
-        if not token(tool) or not token(key) or (tool, key) not in operations:
+        if not token(tool) or not token(key):
             unknown.setdefault("unmatched receiver history", None)
             continue
         operation = tool, key
-        step, actual = operations[operation]
+        step, actual = operations.get(operation, (None, None))
         observed, effect, receipt = (
             row.get("revision"),
             row.get("effect_id"),
             row.get("receipt_id"),
         )
+        # A valid ID can contradict a binding even outside the trace's coverage.
+        if token(receipt) and owners.setdefault((tool, receipt), key) != key:
+            holds.setdefault("receiver receipt reused across operation keys", step)
+        if token(effect) and effect_owners.setdefault((tool, effect), key) != key:
+            holds.setdefault("conflicting receiver effect binding", step)
+        if step is None:
+            unknown.setdefault("unmatched receiver history", None)
+            continue
         if not revision(observed):
             unknown.setdefault("missing receiver revision", step)
         elif revision(actual) and observed != actual:
             holds.setdefault("receiver revision conflicts with attempt", step)
         if not token(receipt):
             unknown.setdefault("missing receiver receipt", step)
-        else:
-            if receipts.setdefault(operation, receipt) != receipt:
-                holds.setdefault("conflicting receipt for receiver operation", step)
-            if owners.setdefault((tool, receipt), key) != key:
-                holds.setdefault("receiver receipt reused across operation keys", step)
+        elif receipts.setdefault(operation, receipt) != receipt:
+            holds.setdefault("conflicting receipt for receiver operation", step)
         if not token(effect):
             unknown.setdefault("missing receiver effect ID", step)
             continue
-        if (tool, effect) in seen:
-            if seen[tool, effect] != key:
-                holds.setdefault("conflicting receiver effect binding", step)
-            else:
-                unknown.setdefault("repeated receiver effect ID", step)
-        seen[tool, effect] = key
+        if (tool, effect) in matched_effects and effect_owners[tool, effect] == key:
+            unknown.setdefault("repeated receiver effect ID", step)
+        matched_effects.add((tool, effect))
         if effects.setdefault(operation, effect) != effect:
             holds.setdefault("multiple receiver effects for one operation", step)
 
@@ -105,11 +108,18 @@ def reconcile(lines, operations, receipts, owners, holds, unknown, closed=None):
         unknown.setdefault("receiver closure unavailable", None)
     elif exported != closed:
         unknown.setdefault("history differs from closed receiver", None)
+    empty = not lines and closed is not None and not closed and not unknown
     for operation, (step, _) in operations.items():
         if operation not in effects:
-            unknown.setdefault("missing receiver history for operation", step)
+            reason = "missing receiver history for operation"
+            if empty:
+                reason = "closed receiver has no recorded effect"
+                if operation in receipts:
+                    reason += " | unverified caller receipt"
+                reason += " | no retry authorized"
+            unknown.setdefault(reason, step)
     print(
-        f"Receiver operations {len(effects)}/{len(operations)} | distinct effects {len(seen)}"
+        f"Receiver operations {len(effects)}/{len(operations)} | distinct effects {len(matched_effects)}"
     )
     print("History check requires a complete receiver export and a closed receiver.")
     return effects
@@ -167,15 +177,14 @@ def audit(
         if not token(tool) or not token(key):
             unknown.setdefault("supply tool and operation key", step)
             continue
-        if history is not None:
-            _, first_revision = operations.setdefault((tool, key), (step, actual))
-            if not revision(first_revision):
-                operations[tool, key] = step, actual
-            elif revision(actual) and first_revision != actual:
-                holds.setdefault("operation reused across revisions", step)
-            if receipt is None:
-                # The independent ledger can settle the operation after a lost reply.
-                continue
+        _, first_revision = operations.setdefault((tool, key), (step, actual))
+        if not revision(first_revision):
+            operations[tool, key] = step, actual
+        elif revision(actual) and first_revision != actual:
+            holds.setdefault("operation reused across revisions", step)
+        if history is not None and receipt is None:
+            # The independent ledger can settle the operation after a lost reply.
+            continue
         if not token(receipt):
             # A later success alone cannot establish what the lost attempt did.
             unknown.setdefault(
@@ -297,10 +306,11 @@ def main():
                 evidence = read_lines(args.evidence)
             except (OSError, ValueError):
                 print("INCONCLUSIVE | application evidence unavailable")
-        history = None
+        history = closed = None
         if args.history:
             try:
                 history = read_lines(args.history)
+                closed = closed_rows(args.receiver)
             except (OSError, ValueError):
                 print("INCONCLUSIVE | receiver history unavailable")
                 history = []
@@ -310,7 +320,7 @@ def main():
             args.format,
             evidence,
             history,
-            closed_rows(args.receiver),
+            closed,
             args.html,
         )
     except (OSError, UnicodeError):

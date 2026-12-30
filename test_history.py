@@ -176,6 +176,45 @@ class HistoryTests(unittest.TestCase):
         self.history.unlink()
         self.audit(2)
 
+    def test_cross_key_ids_outside_the_trace_do_not_inflate_counts(self):
+        self.capture()
+        self.save(self.calls, self.attempts[0])
+        row = self.effects[0]
+        extra = dict(row, idempotency_key="other", receipt_id="second", effect_id="2")
+        for field, reason in (
+            ("receipt_id", "receiver receipt reused"),
+            ("effect_id", "conflicting receiver effect binding"),
+        ):
+            collision = dict(extra, **{field: row[field]})
+            for rows in ((row, collision), (collision, row)):
+                with self.subTest(field=field, first=rows[0]["idempotency_key"]):
+                    self.save(self.history, *rows)
+                    result = self.audit(1)
+                    self.assertIn(reason, result)
+                    self.assertIn("Receiver operations 1/1 | distinct effects 1", result)
+        for other in (extra, dict(row, tool="other"), dict(row, idempotency_key=[])):
+            self.save(self.history, row, other)
+            self.assertIn("unmatched receiver history", self.audit(2))
+        invalid = dict(extra, receipt_id=[], effect_id=[])
+        self.save(self.history, row, invalid, dict(invalid, idempotency_key="third"))
+        self.audit(2)
+
+    def test_empty_export_requires_matching_closed_evidence(self):
+        self.capture(closed=False)
+        self.save(self.history)
+        self.save(self.calls, self.attempts[0])
+        with closing(sqlite3.connect(self.db)) as db, db:
+            db.execute("DELETE FROM measurements")
+        self.assertNotIn("no recorded effect", self.audit(2))
+        receiver.seal(self.db)
+        self.assertIn("no recorded effect", self.audit(2))
+        self.save(self.calls, self.attempts[1])
+        self.assertIn("unverified caller receipt", self.audit(2))
+        self.save(self.history, self.effects[0])
+        self.assertIn("history differs", self.audit(2))
+        self.history.unlink()
+        self.assertNotIn("no recorded effect", self.audit(2))
+
     def test_independent_revision_and_receipt(self):
         self.capture()
         for change in ({"revision": 1}, {"receipt_id": "another"}):

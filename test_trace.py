@@ -58,6 +58,24 @@ class AuditTest(unittest.TestCase):
     def test_receipt_reused_at_budget(self):
         self.check(0, "Calls 2/2", "distinct receipts 1")
 
+    def test_revision_belongs_to_the_tool_and_key_even_without_history(self):
+        self.next.update(revision="6", required_revision="6")
+        for receipt in ("receiver-22", None):
+            with self.subTest(receipt=receipt):
+                self.first["receipt_id"] = receipt
+                self.check(1, "step 2 | operation reused across revisions")
+        self.first["receipt_id"] = "receiver-22"
+        self.next.update(tool="other")
+        self.check(0)
+        self.next.update(tool="transfer", idempotency_key="other", receipt_id="other")
+        self.check(0)
+        self.next.update(
+            idempotency_key=self.first["idempotency_key"],
+            receipt_id="receiver-22",
+            revision=None,
+        )
+        self.check(2, "supply both revisions")
+
     def test_grant_ends_at_call_even_with_same_receipt(self):
         self.next["grant_revoked_at"] = "2026-03-01T06:00:00+01:00"
         self.check(1, "step 2", "revocation")
