@@ -6,6 +6,7 @@ from collections import Counter
 from hashlib import sha256
 from html import escape
 
+from .delegation import Chain, natural, validate_chain
 from .replay import STYLE, publish
 from .wire import label
 
@@ -13,12 +14,10 @@ TYPES = {"string": str, "integer": int, "boolean": bool}
 LIMITS = {"max_calls", "max_attempts", "max_cost"}
 
 
-def natural(n):
-    return type(n) is int and n >= 0
-
-
 def validate(policy):
-    if set(policy) != LIMITS | {"tools"} or not all(natural(policy[k]) for k in LIMITS):
+    if set(policy) - {"delegation"} != LIMITS | {"tools"} or not all(
+        natural(policy[k]) for k in LIMITS
+    ):
         raise ValueError
     tools = policy["tools"]
     if not isinstance(tools, dict) or not tools:
@@ -36,9 +35,12 @@ def validate(policy):
             )
         ):
             raise ValueError
+    if "delegation" in policy:
+        validate_chain(policy["delegation"], tools)
 
 
 def audit(rows, policy, aliases):
+    chain = Chain(policy["delegation"]) if "delegation" in policy else None
     attempts: Counter = Counter()
     bindings = {}
     requests: Counter = Counter()
@@ -56,7 +58,8 @@ def audit(rows, policy, aliases):
         findings = []
         for i, call in enumerate(row["calls"], 1):
             total += 1
-            if type(call) is not dict or set(call) != {
+            optional = {"control"} if chain else set()
+            if type(call) is not dict or set(call) - optional != {
                 "tool",
                 "operation",
                 "arguments",
@@ -101,13 +104,18 @@ def audit(rows, policy, aliases):
                         if attempts[alias] > 1 or requests[tool, signature] > 1
                         else "cost cap exceeded"
                     )
+            detail = ""
+            if chain:
+                detail = " · " + chain.observe(
+                    call, spec["cost"] if spec else 0, issues
+                )
             findings.extend(f"call {i} · {issue}" for issue in issues)
             unit = spec["cost"] if spec else "unknown"
             calls.append(
-                f"op {alias} · attempt {attempts[alias]} · {outcome} · cost {unit}"
+                f"op {alias} · attempt {attempts[alias]} · {outcome} · cost {unit}{detail}"
             )
         turns.append((calls, findings))
-    return turns, total, cost
+    return turns, total, cost, bool(chain and chain.incomplete)
 
 
 def describe(turns, index):
@@ -120,8 +128,8 @@ def describe(turns, index):
 def compare(before, after, policy):
     validate(policy)
     aliases = {}
-    left, n1, c1 = audit(before, policy, aliases)
-    right, n2, c2 = audit(after, policy, aliases)
+    left, n1, c1, gap1 = audit(before, policy, aliases)
+    right, n2, c2, gap2 = audit(after, policy, aliases)
     if not left and not right:
         raise ValueError
     summary = (
@@ -129,6 +137,8 @@ def compare(before, after, policy):
         f"known cost {c1} → {c2} (limit {policy['max_cost']}) · "
         f"attempt limit {policy['max_attempts']} per operation"
     )
+    if gap1 or gap2:
+        summary += " · incomplete delegation evidence"
     entries = []
     for i in range(max(len(left), len(right))):
         change = (
@@ -146,7 +156,7 @@ def compare(before, after, policy):
         1
         if any(issues for _, issues in right)
         else 2
-        if not left or len(left) != len(right)
+        if gap1 or gap2 or not left or len(left) != len(right)
         else 0
     )
     return code, summary, entries

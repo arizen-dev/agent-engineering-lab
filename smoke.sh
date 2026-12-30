@@ -34,6 +34,10 @@ assert path.is_relative_to(Path(sysconfig.get_path("purelib")).resolve()), path
 print("Installed CLI", path)
 PY
     run="$work/$kind-run"
+    chain=("$bin/agent-lab" trajectory examples/chain.jsonl --policy examples/delegation.json)
+    "${chain[@]}" examples/chain.jsonl | grep -Fx PASS
+    expect 1 "${chain[@]}" examples/hijack.jsonl --html "$run-chain.html" | grep -F 'masked partial failure'
+    grep -qF 'handoff cycle' "$run-chain.html"
     route=("$bin/agent-lab" trajectory examples/before.jsonl)
     expect 1 "${route[@]}" examples/after.jsonl --policy examples/policy.json --html "$run-turns.html" |
         grep -F 'retry storm'

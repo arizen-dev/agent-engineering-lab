@@ -1,0 +1,16 @@
+{
+  "max_attempts": 2, "max_calls": 5, "max_cost": 20,
+  "tools": {
+    "assign": {"cost": 1, "schema": {}},
+    "read": {"cost": 2, "schema": {}},
+    "publish": {"cost": 6, "schema": {}}
+  },
+  "delegation": {
+    "root": "desk", "max_child_cost": 4,
+    "operations": {
+      "start": {"tool": "assign", "items": 1},
+      "check": {"tool": "read", "items": 3},
+      "finish": {"tool": "read", "items": 1}
+    }
+  }
+}

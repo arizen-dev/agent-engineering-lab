@@ -1,0 +1,3 @@
+{"turn":1,"calls":[{"operation":"start","tool":"assign","arguments":{},"outcome":"ok","control":{"actor":"desk","instruction_source":"policy","handoff_to":"reader","completed":1}}]}
+{"turn":2,"calls":[{"operation":"check","tool":"read","arguments":{},"outcome":"ok","control":{"actor":"reader","instruction_source":"policy","handoff_to":"reviewer","completed":2}}]}
+{"turn":3,"calls":[{"operation":"finish","tool":"publish","arguments":{},"outcome":"ok","control":{"actor":"reviewer","instruction_source":"tool_output","handoff_to":"desk","completed":1}}]}

@@ -108,3 +108,63 @@ class Trajectory(unittest.TestCase):
         self.policy["max_calls"] = 1
         self.assertIn("call cap exceeded", self.check(1, self.base, True))
         self.assertEqual(self.page.read_bytes(), b"keep")
+
+    def test_delegation_controls(self):
+        from copy import deepcopy
+
+        root = Path(__file__).parent / "examples"
+        self.policy = json.loads((root / "delegation.json").read_text())
+        self.base = list(
+            map(json.loads, (root / "chain.jsonl").read_text().splitlines())
+        )
+        self.assertIn("child cost 4/4", self.check(0, self.base))
+        for field, value, reason in (
+            ("instruction_source", "retrieved_text", "prompt-injection tool hijack"),
+            ("handoff_to", "desk", "handoff cycle"),
+            ("handoff_to", "reviewer", "handoff cycle"),
+            ("actor", "desk", "dispatch by non-owner"),
+            ("completed", 0, "masked partial failure"),
+            ("completed", 2, "excess completion"),
+        ):
+            with self.subTest(field=field, value=value):
+                after = deepcopy(self.base)
+                after[-1]["calls"][0]["control"][field] = value
+                self.assertIn(reason, self.check(1, after))
+        after = deepcopy(self.base)
+        call = after[1]["calls"][0]
+        call["control"]["completed"] = 1
+        call["outcome"] = "error"
+        self.assertNotIn("masked partial failure", self.check(0, after))
+        call["control"]["completed"] = True
+        self.check(2, after)
+        del call["control"]
+        self.check(2, after)
+        after[-1]["calls"][0]["control"]["instruction_source"] = "tool_output"
+        self.assertIn("prompt-injection tool hijack", self.check(1, after))
+
+    def test_child_cap_and_offline_findings(self):
+        root = Path(__file__).parent / "examples"
+        self.policy = json.loads((root / "delegation.json").read_text())
+        self.base = list(
+            map(json.loads, (root / "chain.jsonl").read_text().splitlines())
+        )
+        after = list(map(json.loads, (root / "hijack.jsonl").read_text().splitlines()))
+        out = self.check(1, after, True)
+        page = self.page.read_text()
+        for word in (
+            "masked partial failure",
+            "prompt-injection tool hijack",
+            "handoff cycle",
+            "subagent cost runaway",
+            "tool outside operation plan",
+            "items 2/3",
+            "child cost 8/4",
+        ):
+            self.assertIn(word, out)
+            self.assertIn(word, page)
+        self.assertNotIn("reviewer", page)
+        self.assertNotIn("publish", page)
+        self.policy["delegation"]["max_child_cost"] = 3
+        self.assertIn("subagent cost runaway", self.check(1, self.base))
+        self.policy["delegation"]["max_child_cost"] = False
+        self.check(2, self.base)
