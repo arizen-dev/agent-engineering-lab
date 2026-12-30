@@ -1,6 +1,6 @@
 # Safe use and private reports
 
-Use sanitized local traces with the audit command. Keep those exports outside the checkout. The command reads evidence supplied by you and does not authorize or send a retry.
+Keep trace exports outside the checkout. Give the audit a sanitized local copy. It reads the file without sending a retry or granting permission to do so.
 
 Run these teaching examples with fictional inputs on a local machine. They use trusted Python callbacks, supplied approvals and temporary SQLite databases. Read a proposed change before running it. Python code in an exercise has the privileges of your process. The lab does not isolate a model, restrict network access for arbitrary code or authenticate an approver.
 

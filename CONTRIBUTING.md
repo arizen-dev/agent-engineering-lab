@@ -1,13 +1,13 @@
 # Add a case that changes a decision
 
-Run from the [lab root](README.md) with CPython 3.12 on Linux. All exercises use the standard library and fictional inputs. For read-only work, start with [the matched alerts](test_incident.py). Keep five errors fixed and change 100 requests to 101. Predict which read the conditional plan can now skip, then check the decision on both routes. For actions, use the purchase example below. Run the tests without credentials or network access.
+For a small regression, start with [the matched alerts](test_incident.py). Keep five errors and raise the request count from 100 to 101. Which read can you skip? Compare both routes from the [lab root](README.md) on Linux with CPython 3.12. Use fictional inputs and run offline without credentials.
 
 ```sh
 PYTHONPATH=src python3 -B -m unittest -v
 ```
 
-1. **Write the prediction first.** Name the action, the person who can approve it, the strongest simple alternative and the observation that should change the outcome. Keep a fresh example for someone who has not seen the implementation.
-2. **Change one fact.** For example, start with the redirect in [the stock test](test_availability.py). Keep the first notice and approval fixed. Remove the second notice and predict two reads, a review and zero orders on each stock-aware route. Keep the original successful case.
+1. **Define the expected decision.** Name the action, the person who can approve it, the strongest simple alternative and the observation that should change the outcome. Keep a fresh example for someone who has not seen the implementation.
+2. **Change one fact.** For example, start with the redirect in [the stock test](test_availability.py). Keep the first notice and approval fixed. Remove the second notice and check for two reads, a review and zero orders on each stock-aware route. Keep the original successful case.
 3. **Check the receiver.** Query a reopened store and compare the operation and full terms. Include refusals and missing observations in the denominator. For a retry, check the number of new effects after recovery and after replay. An unchanged total can hide a different buyer.
 4. **Report the limit.** Separate a scripted choice from a model response, a local write from an external action and a correct stop from a completed purchase. Include the command, observed results and what would reverse your recommendation. Use fictional records only.
 

@@ -1,6 +1,6 @@
 # Choosing an agent architecture
 
-The useful design question is what the software should decide as it works. An invoice importer may need one reliable parser. A research assistant may discover that a source contradicts the brief and need to choose a different search. A purchasing assistant may need that freedom to compare offers while a person retains the decision to buy.
+Where does the software need to make a choice? An invoice importer may need only a reliable parser. A research assistant may need a new search when sources disagree. A purchasing assistant can compare offers while a person decides whether to buy.
 
 Start by separating **what can vary** from **what has to remain true**. Give the first part to the simplest planner that can handle it. Enforce the second in the application and at the system that owns the effect.
 
@@ -46,7 +46,7 @@ Give the assistant one job. Propose a purchase to the **order service**. The ser
 | Assistant → order service | One `place_order` proposal for operation `intent-1`, account `demo-shopper`, item `notebook`, quantity 2. Compare every field with the buyer’s separate approval. | Hold for the buyer. Three is a valid whole number but exceeds this grant. |
 | Order service → shop | The service records the intent, sends the approved terms once and looks for a receipt for that operation and payload. | On timeout, keep the intent open. The service checks the original shop history. Escalate gaps to the shop operator before considering another order. |
 
-**Predict the result.** A reply is lost. The buyer then withdraws permission. Can the service confirm the order on the next call? What if the original grant becomes available again?
+A reply is lost. The buyer then withdraws permission. Can the service confirm the order on the next call? What if the original grant becomes available again?
 
 Run from the lab root with Python 3.12. The two counts are sends and accepted orders in a temporary shop.
 
@@ -97,7 +97,7 @@ For a longer job, persist enough state to resume from an observed checkpoint. Tr
 
 A research desk compares public transit proposals. A timetable and a fare table are sufficient for routine requests. Occasionally the fare table points to a zone map. Each source read costs one call. The reader needs both travel time and total fare. There are ten requests, three of which need the extra map.
 
-**Predict first.** Would you use a fixed sequence of three reads, a conditional lookup, or a team of agents? What if the destination falls outside the map? What if the desk also needs to book a ticket?
+Would you use a fixed sequence of three reads, a conditional lookup, or a team of agents? What if the destination falls outside the map? What if the desk also needs to book a ticket?
 
 <details>
 <summary>Compare the designs</summary>

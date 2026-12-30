@@ -1,12 +1,12 @@
 # What happened after the timeout?
 
-Use an actual file in this checkout. A tool records its byte count in SQLite. The reply goes missing. Can you close the task, should you ask another worker to look it up, or do you still need evidence?
+The receiver stored a file size, but the reply never arrived. Would another call record it twice? Compare the caller’s log with the SQLite records for a file in this checkout.
 
 Start in the source root on Linux with Python 3.12. Keep one shell open and run commands individually. Deliberate holds exit 1 and incomplete evidence exits 2. Turn off automatic exit on error. Use a new private directory for each run. Keep the records together.
 
 ## Level 1 Basic
 
-**Five minutes.** Use a fixed sequence when the next action is known. The [local receiver](benchmarks/receiver.py) commits the file size, drops the first reply and handles a second attempt. Predict how many calls and how many writes you will find. Can the caller prove both?
+The [local receiver](benchmarks/receiver.py) saves the byte count, drops the first reply and handles a retry. Can the caller tell how many times it wrote?
 
 ```sh
 export PYTHONPATH="$PWD/src"
@@ -100,7 +100,7 @@ Each database has one effect. The four-call run breaches the budget at step 3 an
 
 ## Level 4 A replacement worker needs its own authority
 
-The first worker times out after the write. A replacement has permission to look up that receipt. The write costs three units and the read costs one. Predict what happens if the budget falls to three units or the owner withdraws the lookup grant at dispatch. Modify copies of the policy records and keep the actual events fixed.
+The first worker times out after the write. A replacement has permission to look up that receipt. The write costs three units and the read costs one. Can the replacement still act if the budget falls to three units or the owner withdraws the lookup grant at dispatch? Modify copies of the policy records and keep the actual events fixed.
 
 ```sh
 h="$work/handoff"
@@ -156,7 +156,7 @@ With timely reads both hold the revoked run. At four reads only the conditional 
 
 ### Stop a retry loop across restarts
 
-A measurement commits and its reply is lost. Should reopening the tool reset the budget? Predict the number of committed writes if both replies disappear, or the grant is withdrawn between attempts.
+A measurement commits and its reply is lost. Should reopening the tool reset the budget? How many writes survive if both replies disappear or the grant changes between attempts?
 
 From the source root, use a fresh directory. The first command needs only Python 3.12. The second uses the optional Level 2 interpreter with `mcp==2.3.0`.
 

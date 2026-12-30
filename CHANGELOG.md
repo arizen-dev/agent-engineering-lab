@@ -2,7 +2,7 @@
 
 ## Unreleased · v0.6 candidate
 
-Audit OpenAI Agents SDK function spans and LangGraph tool events alongside MCP JSON-RPC and Responses items. Use `--html NEW_FILE` for a script-free, filterable replay of the decision. An error on a tool span describes its outcome. It does not settle whether a write committed.
+The audit now accepts OpenAI Agents SDK function spans and LangGraph tool events alongside MCP JSON-RPC and Responses items. Use `--html NEW_FILE` to filter the results offline without scripts. A tool can report an error after the receiver has committed a write.
 
 ### Migration from v0.5
 

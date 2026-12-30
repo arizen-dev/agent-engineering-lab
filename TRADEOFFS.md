@@ -2,7 +2,7 @@
 
 ## When is the receiver finished?
 
-A single receipt can hide two commits. Export one row, let a delayed worker commit a second effect under the same receipt and reread the first export. Its bytes and checksum still match. Run the [lost reply exercise](LEARN.md) without `--close` to see why the open receiver gives `INCONCLUSIVE` even before that second write.
+A delayed worker can commit a second effect under the same receipt after you export the first row. The original checksum still matches. Run the [lost reply exercise](LEARN.md) without `--close`. While the receiver can still accept writes, the audit returns `INCONCLUSIVE`.
 
 For this dedicated run the receiver owner uses `--close` after dispatch ends. One SQLite write transaction installs barriers against insert, update and delete. The auditor opens the trusted `--receiver` read-only and checks all three barriers and every exported field in one snapshot. A missing boundary or mismatched export leaves the result inconclusive. An observed violation such as two distinct effects still gives `HOLD`. Auditing never closes a receiver.
 

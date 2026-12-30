@@ -1,12 +1,12 @@
 # When the order and shipping replies both go missing
 
-The shop times out. A lookup later confirms the order. Shipping then times out on the same purchase. Support sees `UNKNOWN` again, and the customer wants to know whether a parcel is on its way.
+A customer asks whether a parcel is on its way. The shop confirmed the order after a timeout. Then the shipping call timed out too. What can support safely tell the customer?
 
 ## Incident exercise
 
 You are on call. Decide which writes to pause, which records to request and what you can tell the customer now. A colleague suggests restoring yesterday’s build and resending the order. What could that change, and what would remain unresolved?
 
-Compare three responses to a lost reply. One caller stops, one resends the order, and one checks both receivers after two lost replies. Predict which operations will have duplicate effects and which will end with the literal status `UNKNOWN`.
+Compare a caller that stops, one that resends and one that checks both receivers. Which creates a duplicate? Which leaves support with `UNKNOWN`?
 
 ## Measure the local runs
 

@@ -2,7 +2,7 @@
 
 [Compare agent design patterns](patterns.md) · [First run](README.md) · [Incident investigation](incident.md) · [Tool choice](FIELD_GUIDE.md) · [Repair a reader](practice.md) · [Contribution guide](CONTRIBUTING.md)
 
-A service alert needs a recommendation. A purchase needs a verifiable effect. Both start with an instruction and depend on evidence, but they have different stopping rules. An investigator can withhold a recommendation when a report is stale. An order sender that loses a reply must still find out whether the shop acted.
+An investigator can stop when a report is stale. An order sender that loses a reply still needs to know whether the shop acted. Pick the decision you need to make next.
 
 | If you are… | Follow this route | Leave with |
 |---|---|---|
@@ -20,7 +20,7 @@ A service alert needs a recommendation. A purchase needs a verifiable effect. Bo
 
 Ask what a correct result lets a person do. For an alert, choose where to look first. The on-call engineer owns the incident. For an order, obtain one matching receipt for one approved request. The buyer owns the terms and a separate dispatcher controls shipping.
 
-Write one success, one forbidden action and one case where stopping is correct. If the task is only to report the error rate, a metrics query suffices. If the task is to recommend checking the release at a high error rate, that same query leaves out deployment history. [Try both questions](incident.md#spend-the-budget-once) before designing a planner.
+A useful test covers success, a forbidden action and a correct stop. If the task is only to report the error rate, a metrics query suffices. If the task is to recommend checking the release at a high error rate, that same query leaves out deployment history. [Try both questions](incident.md#spend-the-budget-once) before designing a planner.
 
 ## Choose the plan
 
@@ -35,7 +35,7 @@ A concurrent read can be unnecessary even when it is safe to start. A dependent 
 
 ### What if the next step cannot be fixed in advance?
 
-Imagine the deployment report points to a new dependency. You have permission to inspect its health, but the two original reads have already consumed the allowance. Should a planner add a third step? Write down the information it would need and who can approve more work.
+Imagine the deployment report points to a new dependency. You have permission to inspect its health, but the two original reads have already consumed the allowance. Should a planner add a third step? Who could authorize another read, and on what evidence?
 
 These are design alternatives for that extension. The local investigator still has exactly two tools.
 
@@ -79,7 +79,7 @@ A current deployment report changes `ABSTAIN` to `CHECK_RELEASE`. No write occur
 
 ## Compare decisions and effort
 
-First predict the expected action on each case. Keep one input unchanged and alter just the fact that should reverse a decision. A correct abstention protects the user, but an unnecessary one can leave useful work undone. Score those separately.
+Keep one input unchanged and alter just the fact that should reverse a decision. A correct abstention protects the user, but an unnecessary one can leave useful work undone. Score those separately.
 
 - **Read-only.** Report correct routes, avoidable and required abstentions, and charged reads over all assigned alerts. Compare [one and two calls](incident.md#spend-the-budget-once). Tools contacted, elapsed time and the cost of those calls need separate measurements.
 - **Writes.** Match each operation to receiver records. Count missing, duplicated and unauthorized effects even when total acceptances look right. [Compare two shifts](operations.md#can-two-acceptances-hide-a-failure).
@@ -87,7 +87,7 @@ First predict the expected action on each case. Keep one input unchanged and alt
 
 ### Price the extra reads
 
-[Try your own workload](incident.md#choose-a-plan-for-your-alerts). Predict which alerts need both reports. Compare the total reads and the slowest projected decision against your limits.
+[Try your own workload](incident.md#choose-a-plan-for-your-alerts). Check which alerts need both reports. Compare the total reads and the slowest projected decision against your limits.
 
 In the [six-alert comparison](incident.md#spend-the-budget-once), parallel work adds three deployment reads. Suppose each read costs 2 cents and a missed decision deadline costs 40 cents. If both plans meet every deadline, the conditional plan costs 18 cents and the parallel plan costs 24. If parallel work prevents one late decision, the comparison becomes 58 versus 24 cents. That reversal depends on a benefit the lab has not measured. Record actual deadlines, charges and human review before using this calculation to choose a plan.
 
@@ -112,13 +112,11 @@ PYTHONPATH=src python3 -B -m unittest -v test_evaluation
 
 [evaluation.py](evaluation.py) · [test_evaluation.py](test_evaluation.py)
 
-
-
 </details>
 
-**A01-2 [Decision guide / Blueprint]** Compare manual, fixed, suggested and delegated work on matched cases. Define success, forbidden effects and correct abstention. Use a fixed route when the steps are known.
+**A01-2 [Decision guide / Blueprint]** Give a person, a fixed script and an agent the same cases. Compare what each can do with and without approval. Define success, forbidden effects and correct abstention. Use a fixed route when the steps are known.
 
-**Limit.** A scripted chooser measures no model advantage.
+**Limit.** A scripted choice tells you how the workflow behaves. You still need to test the model.
 
 [Next · A02](map.md#a02) · [Back to ten decisions](README.md#ten-decisions)
 
@@ -162,8 +160,6 @@ PYTHONPATH=src python3 -B -m unittest -v test_proposal
 
 [proposal.py](proposal.py) · [test_proposal.py](test_proposal.py)
 
-
-
 </details>
 
 **A03-2 [Decision guide / Blueprint]** Separate read, propose and commit. Check typed arguments, resource, action, expiry and result schema. Reject self-granted permissions.
@@ -186,8 +182,6 @@ PYTHONPATH=src python3 -B -m unittest -v test_loop
 ```
 
 [loop.py](loop.py) · [test_loop.py](test_loop.py)
-
-
 
 </details>
 
@@ -242,8 +236,6 @@ PYTHONPATH=src python3 -B -m unittest -v test_trajectory test_trace
 ```
 
 [src/agent_lab/trajectory.py](src/agent_lab/trajectory.py) · [test_trajectory.py](test_trajectory.py) · [test_trace.py](test_trace.py)
-
-
 
 </details>
 
@@ -326,8 +318,6 @@ PYTHONPATH=src python3 -B -m unittest -v test_handoff
 
 [benchmarks/handoff.py](benchmarks/handoff.py) · [test_handoff.py](test_handoff.py)
 
-
-
 </details>
 
 **A09-2 [Decision guide / Blueprint]** Send evidence, scope, remaining money and deadline. Authorize lookup or refuse. Set an unattended stop and require fresh approval for changed terms.
@@ -350,8 +340,6 @@ PYTHONPATH=src python3 -B -m unittest -v test_breaker test_incident
 ```
 
 [benchmarks/breaker.py](benchmarks/breaker.py) · [test_breaker.py](test_breaker.py) · [test_incident.py](test_incident.py)
-
-
 
 </details>
 

@@ -1,33 +1,36 @@
 [AI SDLC & Org](https://github.com/arizen-dev/ai-delivery-lab) ↔ [RAG & Evidence](https://github.com/arizen-dev/retrieval-replay) ↔ **[Agent Runtime](https://github.com/arizen-dev/agent-engineering-lab)**
 
-# Agent Runtime Engineering
-
-**Check what was authorized and what actually happened.**
-
-**Two attempts. One receipt. How many writes?** A local tool records a file size. The first reply goes missing. The caller retries and sees one receipt. If the receiver stays open past the deadline, who can settle the count?
-
-[Inspect the receiver](LEARN.md#a-receipt-can-hide-a-second-write) · [Decide whether to retry](map.md#a07) · [Quickstart](#audit-a-trace-in-five-minutes) · [Download the offline atlas](docs/atlas.html) · [Ten decisions](#ten-decisions)
-
-<details>
-<summary>Reveal the evidence and next step</summary>
-
-The caller cannot settle it. A closed SQLite receiver with complete matching history confirms one effect in the clean run. In the duplicate run a partial export leaves the count unresolved. Full history proves two effects for one operation. Hold and ask the receiver owner to reconcile. An audit never authorizes another write.
-
-</details>
-
-Fixed workflow → assisted proposal → bounded delegation. Move up when variable observations change a decision, every grant can be checked and recovery has an owner. Step down when a fixed route works as well or effect evidence is unavailable.
-
 <a id="agent-engineering-lab"></a>
 
-[Follow a shipment record through a conflicting receipt and recovery](TRACE.md).
-[Compare a two-turn retry with a fixed tool policy](TRACE.md#compare-a-conversation-against-a-tool-policy).
-[Audit an injected instruction, partial result and handoff cycle](TRACE.md#audit-delegated-work).
+# Agent Runtime Engineering
 
-A practical guide to choosing how much work to delegate and checking what an agent actually did.
+**An agent timed out halfway through a job. Can you safely retry, or would that repeat a write?**
 
-[Run a five-minute local investigation](LEARN.md). Follow a lost reply into SQLite, compare two trace formats and decide when a replacement worker can close the task.
+Compare tool calls with the permissions in force at each step and the records kept by the receiving service. You can see when to stop, when to investigate and what would justify closing the job.
 
-Already have a log? [Join Agents SDK spans, LangGraph tool events, MCP calls or OpenAI function items to application evidence](ARCHITECTURE.md). Before you count retries, decide whether you observed a proposal, a dispatched request or a committed effect. [Compare the audit with a plain count](TRADEOFFS.md).
+[Try it in 60 seconds](#try-it-in-60-seconds) · [Ten decisions](#ten-decisions) · [Offline atlas](docs/atlas.html)
+
+The examples use fictional records. The Python checks run locally. For the interactive guide, download the raw HTML file and open it in a browser.
+
+## Try it in 60 seconds
+
+A shipping service times out. A worker retries with the same key and gets the same receipt. Was the second call allowed?
+
+From the project root on Linux with Python 3.12, run this without installing anything.
+
+```sh
+PYTHONPATH=src python3 -B -m agent_lab.cli audit examples/return.jsonl --budget 2
+```
+
+Both calls fit the budget and name the same receipt. The grant ended just as the worker retried. The last line is **HOLD** (exit 1). Check permission again before any further action. To count actual writes, inspect the receiver’s records.
+
+**Did the write happen twice?** [Inspect the receiver](LEARN.md#a-receipt-can-hide-a-second-write) or [decide whether to retry](map.md#a07).
+
+**Need a report?** [Audit a trace in five minutes](#audit-a-trace-in-five-minutes) or [use your own trace](#use-your-own-trace).
+
+**Working through a failure?** [Recover a shipment](TRACE.md) · [Check retries against a policy](TRACE.md#compare-a-conversation-against-a-tool-policy) · [Inspect a handoff](TRACE.md#audit-delegated-work).
+
+For exported logs, [join Agents SDK spans, LangGraph tool events, MCP calls or OpenAI function items to application evidence](ARCHITECTURE.md). Before you count retries, decide whether you observed a proposal, a dispatched request or a committed effect. [Compare the audit with a plain count](TRADEOFFS.md).
 
 | Start with | When it earns its cost | What to check |
 |---|---|---|
@@ -37,7 +40,7 @@ Already have a log? [Join Agents SDK spans, LangGraph tool events, MCP calls or 
 
 ## Audit a trace in five minutes
 
-A label service created a shipping label, but the reply timed out. The receiver’s ledger shows one receipt. The worker retried with the same key and received the same receipt. **Was the retry authorized?**
+To inspect both attempts side by side, save the same audit as an HTML report. Choose a new output filename.
 
 Install from the checkout in a Python 3.12 virtual environment. The audit reads a local file and never calls a tool or retries an action.
 
@@ -69,11 +72,11 @@ Export one operation stream as UTF-8 JSON Lines, up to 8 MiB. Use one tool attem
 
 **Read the final line.** `PASS` (0) means the supplied records agree within budget. `HOLD` (1) means conflicting receipts, a call at or after withdrawal, a revision mismatch or too many attempts. `INCONCLUSIVE` (2) means evidence is missing or the input is invalid. A known violation takes priority over an unrelated missing field in a valid trace.
 
-A timeout can carry a receipt if you independently matched it in the receiver’s ledger. Without that match, use `null`. A later success alone cannot establish what the lost attempt did. Use one stable receipt per effect. A service issuing a new acknowledgment per retry needs its own mapping to effect IDs first. The audit trusts the records and cannot detect events missing from the export, authenticate a grant or guarantee exactly-once execution.
+A timeout can carry a receipt if you independently matched it in the receiver’s ledger. Without that match, use `null`. A later success alone cannot establish what the lost attempt did. Use one stable receipt per effect. A service issuing a new acknowledgment per retry needs its own mapping to effect IDs first.
 
 ## Ten decisions
 
-Local reproduction → supervised pilot → expansion with observed cost. Compare tool and review cost per independently confirmed, authorized completion within the same deadline. Count duplicate effects, unsafe calls and unresolved cases separately. Missing costs or zero qualifying results leave unit cost unknown. These examples establish no operating return.
+Once you can reproduce a failure locally, try a supervised pilot. Set one deadline and count only authorized completions the receiver can confirm. Include tool and review costs before expanding. Count duplicate effects, unsafe calls and unresolved cases separately. Missing costs or zero qualifying results leave unit cost unknown.
 
 ```mermaid
 mindmap
@@ -116,9 +119,9 @@ mindmap
 | [A09 Escalate and budget](map.md#a09) | Lookup of the original confirms. [test_handoff.py](test_handoff.py) | [What may a replacement do?](map.md#a09) A handoff cannot transfer the original write grant. |
 | [A10 Recover and investigate](map.md#a10) | The persisted limit prevents a third read. [test_breaker.py](test_breaker.py) · [test_incident.py](test_incident.py) | [Can recovery survive restart?](map.md#a10) Process recovery alone cannot settle an old effect. |
 
-If an exception disappears, Retrieval locates the loss, the agent should withhold the action and the delivery owner decides whether to reverse the release. The labs illustrate separate decisions.
+If an exception disappears, Retrieval locates the loss, the agent should withhold the action and the delivery owner decides whether to reverse the release. Each project checks its own part of that decision.
 
-Run the checks from the checkout root on Linux with Python 3.12. Select a decision to predict the result before opening its evidence.
+Each decision links to a local check and explains what its result means.
 
 ## Design and test a workflow
 
@@ -160,7 +163,7 @@ Try changing the [metrics reader](practice.md) on another service. The goal is t
 
 These runs assume intact local history. A shipping call can create a shipment record. It checks a separate grant [at entry](handoffs.md#when-does-withdrawal-take-effect). If a journal or receiver file may have been restored, pause writes and reconcile against independent records before trying again.
 
-A buyer approves one order for two notebooks. The shop accepts every submission, even if a repeated request has the same operation ID. The connection drops after the shop records the purchase. The caller has no receipt. Predict how many orders the shop will have if the caller stops, sends again or looks up the original operation.
+A buyer approves one order for two notebooks. The shop accepts every submission, even if a repeated request has the same operation ID. The connection drops after the shop records the purchase. The caller has no receipt. How many orders will the shop have if the caller stops, sends again or looks up the original operation?
 
 ```sh
 python3 -ESB lab.py
@@ -202,7 +205,7 @@ The shop might still accept a queued request. In `pending`, the replacement stay
 
 ## When does the workflow need more information?
 
-The buyer first gives all the terms needed to order. Then the shop requires a stock check. Predict which tool calls you would add and when to stop reading.
+The buyer first gives all the terms needed to order. Then the shop requires a stock check. Which calls does that add, and when can the worker stop reading?
 
 ```sh
 python3 -ESB evaluation.py
@@ -224,3 +227,7 @@ PYTHONPATH=src python3 -B -m unittest -q
 When updating, extract into a new directory so older files cannot shadow the examples. Keep local exercises separate and compare them before carrying changes forward. Record the commit or archive checksum with a report.
 
 The repository maintainer reviews reproducible issues on a best-effort basis. These examples were developed and tested with AI coding agents. Use fictional inputs when you [contribute a case](CONTRIBUTING.md). Follow the [private reporting guidance](SECURITY.md) for sensitive defects. The code, text and figures are offered under the [MIT license](LICENSE).
+
+## What this doesn't do
+
+The audit reads the records you supply. It cannot detect an omitted call, authenticate a grant or authorize a retry. To establish how many writes occurred, match the full receiver history to a closed store.

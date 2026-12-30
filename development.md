@@ -2,13 +2,13 @@
 
 [Lab overview](README.md) · [Tool instructions and working memory](context.md)
 
-Keep the order workflow in place and replace just the function that proposes the next call. [The loop](loop.py) passes `choose` a tuple of notice strings. Your adapter asks for one JSON object, decodes it and returns the proposed call. The application still controls the read limit, obtains current approval and [checks every order field](proposal.py).
+Replace only the function that proposes a call. [The loop](loop.py) gives `choose` a tuple of notices. The adapter decodes one JSON object. The application still limits reads, obtains current approval and [checks every order field](proposal.py).
 
 The example uses a fake responder that asks for a notice on its first turn and returns a prepared order on its second. It receives no credentials or grant. A read takes just `{"tool":"read_notice"}`. An order needs `tool`, `operation`, `account`, `item` and a positive integer `quantity`.
 
 ## Check the reply before dispatch
 
-The buyer approved two notebooks. One reply names the quantity twice, first 99 and then 2. Predict what a normal `json.loads` call would leave for the order check. Would the checker still know there were two values?
+The buyer approved two notebooks. A reply gives the quantity twice, first 99 and then 2. After `json.loads`, can the order check still see both values?
 
 Run this block from the lab root with Python 3.12. It uses temporary SQLite stores and no live model.
 

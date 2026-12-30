@@ -1,6 +1,6 @@
 # What a tool chooser needs to know
 
-A buyer wants two notebooks. The operation, account, item and quantity are already settled, so a fixed workflow can place the order directly. If you add a step that reads shop notices, decide what a notice may change. In this exercise it can inform the next tool choice. Only the buyer’s current grant can authorize an order.
+A buyer approved two notebooks. A shop notice can change which tool the assistant reads next. Can it change the quantity? Keep the operation, account, item and quantity tied to the buyer’s current approval. A fixed workflow can submit those terms directly.
 
 [Start the lab](README.md) · [Follow the order into shipping](handoffs.md)
 
@@ -22,7 +22,7 @@ The caller gets a status and a receipt number, or `None` in the receipt slot whe
 
 ## Change the notice, then the grant
 
-Predict the status, number of sends and accepted orders for each row below. Which rows could both say `REVIEW` yet leave different order counts?
+Which two runs could both say `REVIEW` yet leave different numbers of orders in the shop?
 
 Run from the directory containing [recovery.py](recovery.py) with Python 3.12. Each row starts fresh. The last two rows simulate a restart by reopening the same stores after the shop accepted the order but the reply was lost.
 
@@ -78,7 +78,7 @@ Scope working notes to one operation and account. Each call to `drive` starts wi
 
 ## Two buyers order the same basket
 
-The notice history starts empty for each call. Does that also clear an account remembered by the chooser? Predict what happens to the second buyer below. The basket stays the same, but the operation, account and grant all change.
+The notice history starts empty for each call. Does that also clear an account remembered by the chooser? The basket stays the same, but the operation, account and grant all change.
 
 ```sh
 python3 -ESB - <<'PY'

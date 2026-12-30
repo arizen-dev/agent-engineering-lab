@@ -1,6 +1,6 @@
 # Following an order from approval to shipment
 
-A support engineer investigating a timeout needs two records. The shop can say which order it accepted. Shipping can say whether it acted on that order. The person responsible for each step must also establish who may take the next action.
+The shop can confirm an order. Only the shipping service can confirm a shipment. After a timeout, check both records and identify who still has permission to act.
 
 **Before you retry**, verify that the journal and both receiver histories are intact. Calling `dispatch` can create a shipment record. Restoring an empty shipping file after a lost reply can produce a second commit with the same receipt number as the first. Stop writes if the history is in doubt. Have the receiver owner check independent records.
 
@@ -14,7 +14,7 @@ If you are deciding which component may place the order, [test the contract betw
 
 ## When does withdrawal take effect?
 
-The buyer approved the purchase. A dispatcher separately approved shipping. While the shipping tool is looking up the order receipt, the dispatcher withdraws permission. Should this call still create a shipment? Decide which promise your system makes before running the test.
+The buyer approved the purchase. A dispatcher separately approved shipping. While the shipping tool is looking up the order receipt, the dispatcher withdraws permission. Should this call still create a shipment?
 
 From the lab root with Python 3.12, run the [three schedules](test_shipping.py) against fresh temporary databases. The test changes a simulated issuer’s decision before the call, during the shop lookup or never. It checks what was recorded after each call.
 
@@ -41,7 +41,7 @@ If withdrawal must stop every uncommitted shipment, this implementation is insuf
 
 The shop accepted two notebooks in one order. The dispatcher has a matching grant. In the ordinary case, ship once and repeat the call. For the other cases, start with an older shipment table that permits repeated operation IDs. One row cites the shop receipt and another cites receipt 99.
 
-Before running the block, write down the status, shipment ID and change in row count you expect on replay. Does your decision change if the matching row comes second? What if both rows match?
+Compare the shipment ID and row count on replay. Does the order of the rows matter? What if both match?
 
 Run from the repository root with CPython 3.12. Each case uses a fresh temporary directory.
 
@@ -120,7 +120,7 @@ python3 -ESB lab.py --case journal
 
 On paper, a different receiver atomically saves the purchase and its result under an idempotency key. It scopes the key to the account and operation, binds it to the full request and returns the original receipt on an identical retry. A different payload under a retained key is a conflict. The receiver retains the binding for **60 minutes from first acceptance**, with no extension on retry. It treats an expired key as new.
 
-In each independent case the same purchase was accepted at 09:00 and the reply was lost. Assume unchanged authority. Use the receiver’s clock. Predict the number of purchases if the caller resends without checking.
+In each independent case the same purchase was accepted at 09:00 and the reply was lost. Assume unchanged authority. Use the receiver’s clock. How many purchases would a blind resend create?
 
 <details>
 <summary>Compare the same delayed request at the expiry boundary</summary>

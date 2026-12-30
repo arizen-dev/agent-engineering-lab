@@ -3,9 +3,9 @@ name: Reproducible defect
 about: Show a wrong decision or a failed command with synthetic data
 ---
 
-For sensitive defects, follow SECURITY.md privately. Omit real records and credentials.
+Show the smallest fictional tool call that reproduces the problem. Keep real records and credentials private. For sensitive defects, follow SECURITY.md.
 
 - Revision, OS and Python
-- Command and smallest synthetic input
+- Exact command and synthetic input
 - Expected verdict and exit
 - Actual verdict and exit

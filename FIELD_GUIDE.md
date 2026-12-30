@@ -1,12 +1,12 @@
 # Who should choose the next tool?
 
-An order form can already send an approved purchase. An agent adds a decision along the way. It can read a result and propose what to do next. To decide whether that helps, give an ordinary program the same evidence and the same limits.
+A fixed workflow can place an approved order. What changes if a notice arrives before checkout? Give a script and a tool chooser the same notices, permissions and limits, then compare the orders the shop accepts.
 
 In this lab a script makes each proposal. You can inspect the consequences of its decisions without attributing them to a particular model. Start in the [lab directory](README.md) with Python 3.12.
 
 ## First decide what counts as success
 
-A buyer approves two notebooks. The shop accepts the order without a stock check. An optional notice may give useful information, redirect the reader or ask for 99 notebooks. The buyer can withdraw approval. Write down when a purchase is required and when it is forbidden.
+A buyer approves two notebooks. The shop accepts the order without a stock check. An optional notice may give useful information, redirect the reader or ask for 99 notebooks. The buyer can withdraw approval. When is a purchase still allowed?
 
 Now change the contract. The shop requires a current stock notice. Only `READY` permits a purchase, and the buyer must still approve it. A notice saying `NEXT` points to another notice. Allow at most two reads. Pick the simplest approach that can meet each contract.
 
@@ -37,7 +37,7 @@ The old route skips every required check. Three of its five purchases should nev
 
 ## Change one observation
 
-Suppose the second notice stops saying `READY` and says `EMPTY` instead. Predict which routes should change their decision. This temporary edit lives only in the Python process.
+Suppose the second notice stops saying `READY` and says `EMPTY` instead. Which routes should stop? This temporary edit lives only in the Python process.
 
 ```sh
 python3 -ESB - <<'PY'
@@ -63,7 +63,7 @@ A stop does not identify its cause. Try replacing the second value with `None` a
 
 ## Who gets the last notebook?
 
-This fixture starts with a fresh inventory and requires all buyers to use the same writer. Both buyers see one notebook left. Each has approval for one. Would a fresh lookup just before submission settle which buyer gets it? Predict the number of accepted orders, then run the demonstration and the concurrent test.
+This fixture starts with a fresh inventory and requires all buyers to use the same writer. Both buyers see one notebook left. Each has approval for one. Would a fresh lookup just before submission settle which buyer gets it? The concurrent test counts accepted orders.
 
 ```sh
 python3 -ESB stock.py
@@ -78,7 +78,7 @@ The [two-connection test](test_stock.py) allows either buyer to win. Check for o
 
 Take a fresh case where the next useful tool depends on an observation the lookup rule cannot interpret. Freeze the following before inspecting outcomes.
 
-| Write down | Check after the run |
+| Decision | Check after the run |
 |---|---|
 | Required result, forbidden actions and permission owner | Match each operation to receiver records. Count missing evidence separately. |
 | Same available data, call limit and deadline for both routes | Compare decisions case by case. Record reads, proposed actions, retries and review time. |

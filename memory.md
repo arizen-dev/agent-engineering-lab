@@ -2,9 +2,9 @@
 
 [Field map](map.md#choose-the-context) · [Bounded tool chooser](loop.py) · [Recover after a write](handoffs.md#decide-whether-to-retry)
 
-A coordinator asks whether the room booked for a workshop has a projector. Your assistant can read the booking and the room inventory. It can report what it found. It cannot change the booking.
+Does the workshop room have a projector? The assistant can read the booking and room inventory, but only the coordinator can move the workshop.
 
-Start with a fixed lookup. Read the room number, then read the inventory for that room. What should the assistant do if the coordinator moves the workshop while the second read is in flight?
+Read the room number, then look up its equipment. What if the coordinator changes rooms while that lookup is running?
 
 ## Design the loop before choosing a model
 

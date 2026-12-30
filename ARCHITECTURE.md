@@ -1,6 +1,6 @@
 # From a protocol record to an audit decision
 
-A request ID helps join two messages. An operation key links attempts at the same intended action. A receipt records what the receiver acknowledged. To count writes even when a receipt repeats, keep the receiver’s own effect IDs.
+Two attempts can share a receipt even when the receiver wrote twice. Join each request to its reply by request ID and group retries by operation key. To count writes, use the receiver’s effect IDs.
 
 For a worker change after a timeout, [check the handoff](#handoff-after-a-lost-reply) against the original receipt and the budget shared by both workers.
 
@@ -37,7 +37,7 @@ Each row names `call_id` (the correlation ID for the selected format above), `to
 
 [The adapter](src/agent_lab/wire.py) joins replies by ID, checks the tool, then emits steps in request order. The application supplies the operation key and effect evidence. Arguments and output text cannot fill those fields. [The shared audit](src/agent_lab/cli.py) checks budgets, permission times, revisions and both directions of the operation to receipt mapping. It prints counts and step numbers without echoing payloads.
 
-**Predict the result.** A trace contains two requests and a single reply. The budget is one. What changes if the first request was a model proposal with no recorded dispatch?
+A trace contains two requests and a single reply. The budget is one. What changes if the first request was a model proposal with no recorded dispatch?
 
 <details>
 <summary>Compare the decisions</summary>
@@ -52,7 +52,7 @@ See [trade-offs and measurements](TRADEOFFS.md).
 
 ## Count committed effects
 
-A file measurement timed out. A second call returned a receipt. How many times did the receiver record the measurement? Before checking the answer, predict whether counting calls or distinct receipts will distinguish a retry from a duplicate write.
+A file measurement timed out. A second call returned a receipt. How many times did the receiver record the measurement? Can a count of calls or distinct receipts tell a retry from a duplicate write?
 
 From the checkout with the CLI installed, use a stable, nonsensitive local file. The [producer](benchmarks/receiver.py) creates a fresh directory per run. It reads the file, records its size in SQLite and withholds the first reply **after commit**. The second call normally returns the original receipt. The duplicate switch makes the receiver write a second row under that same receipt.
 
@@ -98,7 +98,7 @@ The SQLite writes are real local measurements. Reply loss, duplication and withd
 
 ## Handoff after a lost reply
 
-A worker records a file size and times out. Can its replacement close the task without recording the size again? Run this from the checkout with a stable, nonsensitive file. Predict what happens if the team has just three cost units.
+A worker records a file size and times out. Can its replacement close the task without recording the size again? Run this from the checkout with a stable, nonsensitive file. Can the team afford the lookup with only three units?
 
 ```sh
 out=$(mktemp -d)/run

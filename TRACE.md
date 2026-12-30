@@ -1,6 +1,6 @@
 # Recover one shipment record after a lost reply
 
-A warehouse worker records the size of a dispatch manifest. SQLite commits the measurement, but the reply times out. A replacement worker looks up the receipt. **If the exported lookup names a different shipment, should the team repeat the write?**
+A dispatch tool times out after SQLite saves the size of a shipment manifest. The next worker looks up the receipt and finds a different shipment in the export. **Would another write fix the discrepancy?**
 
 Use Python 3.12 with the package installed. Run from an extracted source archive in Bash without automatic exit on error. The fixture measures a small synthetic manifest.
 
@@ -36,7 +36,7 @@ The [injection](benchmarks/handoff.py) changes only the exported lookup receipt.
 
 ## Compare a conversation against a tool policy
 
-Run from the extracted archive with the command installed. Predict the result if a worker retries the quote on a later turn and sends the quantity as text.
+Run from the extracted archive with the command installed. Can a worker retry the quote on a later turn if it sends the quantity as text?
 
 ```bash
 work=$(mktemp -d)

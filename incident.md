@@ -2,7 +2,7 @@
 
 [Field map](map.md) · [Run the comparison](README.md#investigate-a-service-alert) · [Decision rule](triage.py) · [Read plans](investigation.py)
 
-A checkout alert arrives. The on-call engineer wants a first place to look. You can read error counts and deployment history. You cannot change the service. Decide whether to send one investigator, split the reads between two workers or ask for better evidence.
+Checkout errors are rising. The on-call engineer needs a lead. You can read error counts and deployment history, but you cannot change the service. Should two workers read both reports at once, or should one check the error rate first?
 
 ## Plan before assigning work
 
@@ -18,7 +18,7 @@ One investigator can read metrics and decide whether the deployment history is w
 
 ## Spend the budget once
 
-Before running the comparison, predict what you could conclude from four errors in 100 requests with one call. Now add one error. Which evidence would you need, and which result could justify asking for it?
+Four errors in 100 requests cost one read to investigate. What changes when a fifth error arrives? Which result would justify another read?
 
 Run from the lab root with Python 3.12. Each row is a new investigation. The limit covers all workers in that row. The first command is a metrics-only baseline. The second permits two reads.
 

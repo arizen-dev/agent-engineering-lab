@@ -1,12 +1,12 @@
 # Check which window a metrics reader returns
 
-The fictional thumbnail service stores one error report per window. Its cache still points to window 30, when 2 of 80 requests failed. The on-call engineer asks about window 31, when 4 of 80 failed. Both reports use evidence revision 6.
+The on-call engineer sees two errors in 80 requests. That cached report covers window 30. The current window, 31, has four errors in 80. Both carry revision 6. Which report should trigger a deployment lookup?
 
-Your task is to change the reader without changing the [decision rule](triage.py). At 5% errors or higher the investigator needs a deployment report for the same scope. The service had no deployment change in either window.
+Fix the reader while keeping the [decision rule](triage.py). At 5% errors or higher the investigator needs a deployment report for the same scope. The service had no deployment change in either window.
 
 ## Change one lookup
 
-Run the block from the lab root with CPython 3.12. Each investigation has a fresh allowance of two calls. Before running it, predict the decision and the tools charged for each window. Window 30 is your control.
+Run from the lab root with CPython 3.12. Each investigation gets two calls. Keep window 30 as the control.
 
 Then replace `reports[cached]` with `reports.get(scope)` inside `read` and rerun the block. Which investigation should change? Try the repaired reader once more with `budget=1`.
 
