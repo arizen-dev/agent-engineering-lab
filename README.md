@@ -8,7 +8,7 @@
 
 Compare tool calls with the permissions in force at each step and the records kept by the receiving service. You can see when to stop, when to investigate and what would justify closing the job.
 
-[Try it in 60 seconds](#try-it-in-60-seconds) · [Ten decisions](#ten-decisions) · [Offline guide](docs/atlas.html)
+[When do you actually need agents?](docs/when-to-use-agents.md) · [Try it in 60 seconds](#try-it-in-60-seconds) · [Ten decisions](#ten-decisions) · [Offline guide](docs/atlas.html)
 
 The examples use fictional records. The Python checks run locally. To use the offline guide, download `docs/atlas.html` and open it in your browser.
 

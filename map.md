@@ -1,6 +1,6 @@
 # Agent engineering field map
 
-[Compare agent design patterns](patterns.md) · [First run](README.md) · [Incident investigation](incident.md) · [Tool choice](FIELD_GUIDE.md) · [Repair a reader](practice.md) · [Contribution guide](CONTRIBUTING.md)
+[When do you actually need agents?](docs/when-to-use-agents.md) · [Compare agent design patterns](patterns.md) · [First run](README.md) · [Incident investigation](incident.md) · [Tool choice](FIELD_GUIDE.md) · [Repair a reader](practice.md) · [Contribution guide](CONTRIBUTING.md)
 
 After the shipping timeout, [check how many writes the service recorded](#a07) before deciding whether another attempt is safe.
 
